@@ -35,9 +35,9 @@ cd build
 ninja
 ```
 
-To install, use `ninja install`, then execute with `io.elementary.files`
+To install, use `ninja install`, then execute with `com.oculusdesktop.files`
 
 ```bash
 sudo ninja install
-io.elementary.files
+com.oculusdesktop.files
 ```

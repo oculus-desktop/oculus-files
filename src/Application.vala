@@ -79,7 +79,7 @@ public class Files.Application : Gtk.Application {
 
     protected override int handle_local_options (GLib.VariantDict options) {
         if ("version" in options) {
-            stdout.printf ("io.elementary.files %s\n", Config.VERSION);
+            stdout.printf ("com.oculusdesktop.files %s\n", Config.VERSION);
             return Posix.EXIT_SUCCESS;
         }
 
@@ -87,7 +87,7 @@ public class Files.Application : Gtk.Application {
         if (Files.is_admin () && GLib.Environment.get_variable ("PKEXEC_UID") == null) {
             stderr.printf (
                 _("Error: Running Files as root using sudo is not possible.") + " " +
-                _("Please use the command: io.elementary.files-pkexec [folder]")
+                _("Please use the command: com.oculusdesktop.files-pkexec [folder]")
             );
 
             return Posix.EXIT_FAILURE;
@@ -153,7 +153,7 @@ public class Files.Application : Gtk.Application {
 #endif
 
         var app_provider = new Gtk.CssProvider ();
-        app_provider.load_from_resource ("/io/elementary/files/Application.css");
+        app_provider.load_from_resource ("/com/oculusdesktop/files/Application.css");
 
         Gtk.StyleContext.add_provider_for_screen (Gdk.Screen.get_default (), app_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 

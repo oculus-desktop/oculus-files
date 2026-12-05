@@ -1,7 +1,7 @@
 project(
-    'io.elementary.files',
+    'com.oculusdesktop.files',
     'vala', 'c',
-    version: '7.3.3',
+    version: '27.0',
     meson_version: '>= 0.59.0'
 )
 

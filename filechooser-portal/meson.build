@@ -1,7 +1,7 @@
 libexec_dir = join_paths(get_option('prefix'), get_option ('libexecdir'))
 
 executable(
-    'io.elementary.files.xdg-desktop-portal',
+    'com.oculusdesktop.files.xdg-desktop-portal',
     'ExternalWindow.vala',
     'FileChooserChoice.vala',
     'FileChooserDialog.vala',
@@ -30,7 +30,7 @@ if (systemd_dep.found () and systemd_systemduserunitdir != 'no')
     endif
 
   configure_file(
-      input: 'io.elementary.files.xdg-desktop-portal.service.in',
+      input: 'com.oculusdesktop.files.xdg-desktop-portal.service.in',
       output: '@BASENAME@',
       configuration: conf_data,
       install: true,
@@ -39,12 +39,12 @@ if (systemd_dep.found () and systemd_systemduserunitdir != 'no')
 endif
 
 install_data(
-    'io.elementary.files.portal',
+    'com.oculusdesktop.files.portal',
     install_dir: join_paths(get_option('prefix'), get_option('datadir'), 'xdg-desktop-portal', 'portals')
 )
 
 configure_file(
-    input: 'org.freedesktop.impl.portal.desktop.elementary.files.service.in',
+    input: 'org.freedesktop.impl.portal.desktop.oculus.files.service.in',
     output: '@BASENAME@',
     configuration: conf_data,
     install: true,

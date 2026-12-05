@@ -1,0 +1,7 @@
+[Unit]
+Description=Portal service (Files)
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.oculus.files
+ExecStart=@libexecdir@/com.oculusdesktop.files.xdg-desktop-portal

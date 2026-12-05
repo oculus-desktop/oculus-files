@@ -103,7 +103,7 @@ pantheon_files_core_library = shared_library(
     dependencies : [ pantheon_files_core_deps, pantheon_file_core_c_dep ],
     install: true,
     install_dir: [true, join_paths(get_option('prefix'), get_option('includedir'), pantheon_files_core_name), true],
-    version: meson.project_version(),
+    version: '7.3.3',
 )
 
 install_headers(
@@ -122,7 +122,7 @@ pantheon_files_core_pkgconfig = pkg.generate(
     subdirs: pantheon_files_core_name,
     filebase: pantheon_files_core_name,
     name: 'elementary Files Core Library',
-    description: 'Core library used by io.elementary.files and by io.elementary.file-chooser',
+    description: 'Core library used by com.oculusdesktop.files and by io.elementary.file-chooser',
     version: meson.project_version(),
 )
 

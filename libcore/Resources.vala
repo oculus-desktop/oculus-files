@@ -17,7 +17,7 @@
 ***/
 
 namespace Files {
-    public const string APP_ID = "io.elementary.files";
+    public const string APP_ID = "com.oculusdesktop.files";
     public const string APP_DESKTOP = APP_ID + ".desktop";
     public const string APP_TITLE = N_("Files");
     public const string BUG_URL = "https://github.com/oculus-desktop/os-image/issues/new";
