@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pantheon-files\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-26 17:12+0000\n"
+"POT-Creation-Date: 2026-12-05 20:57+0000\n"
 "PO-Revision-Date: 2026-10-20 21:03+0000\n"
 "Last-Translator: Italo Felipe Capasso Ballesteros <italo@gp-mail.com>\n"
 "Language-Team: Spanish <https://l10n.elementaryos.org/projects/files/extra/"
@@ -58,254 +58,209 @@ msgstr ""
 "como remotos, por medio de FTP, SFTP, AFP, WebDAV o recursos compartidos de "
 "Windows."
 
-#: data/files.metainfo.xml.in.in:18
+#: data/files.metainfo.xml.in.in:14
+msgid "Based on upstream work by elementary, Inc."
+msgstr ""
+
+#: data/files.metainfo.xml.in.in:19
 msgid "Quick access to settings like zoom levels and hidden files"
 msgstr ""
 "Obtenga acceso rápido a ajustes como niveles de escala y archivos ocultos"
 
-#: data/files.metainfo.xml.in.in:22
+#: data/files.metainfo.xml.in.in:23
 msgid "See more metadata at a glance in List view"
 msgstr "Vea más metadatos de un vistazo en la vista en forma de lista"
 
-#: data/files.metainfo.xml.in.in:26
+#: data/files.metainfo.xml.in.in:27
 msgid "Browse complex trees faster with Column view"
 msgstr ""
 "Explore árboles de directorios complejos más rápido con vista de columna"
 
-#: data/files.metainfo.xml.in.in:59
-msgid "elementary, Inc."
-msgstr "elementary, Inc."
+#~ msgid "elementary, Inc."
+#~ msgstr "elementary, Inc."
 
-#: data/files.metainfo.xml.in.in:67 data/files.metainfo.xml.in.in:85
-#: data/files.metainfo.xml.in.in:122 data/files.metainfo.xml.in.in:142
-#: data/files.metainfo.xml.in.in:344
-msgid "Improvements:"
-msgstr "Mejoras:"
+#~ msgid "Improvements:"
+#~ msgstr "Mejoras:"
 
-#: data/files.metainfo.xml.in.in:69
-msgid ""
-"Displays an informative dialog on attempting to unmount a device still in "
-"use instead of crashing"
-msgstr ""
-"Si al tratar de desmontar un dispositivo el sistema falla, se muestra un "
-"dialogo informativo en vez de provocar una falla grave"
+#~ msgid ""
+#~ "Displays an informative dialog on attempting to unmount a device still in "
+#~ "use instead of crashing"
+#~ msgstr ""
+#~ "Si al tratar de desmontar un dispositivo el sistema falla, se muestra un "
+#~ "dialogo informativo en vez de provocar una falla grave"
 
-#: data/files.metainfo.xml.in.in:70
-msgid ""
-"Shows a realistic progress rate when copy or moving data to a slow device "
-"instead of cache speed"
-msgstr ""
-"Ahora se muestra una barra de progreso más realista cuando se copia o mueven "
-"data a un dispositivo lento (en vez de mostrar la velocidad del caché)"
+#~ msgid ""
+#~ "Shows a realistic progress rate when copy or moving data to a slow device "
+#~ "instead of cache speed"
+#~ msgstr ""
+#~ "Ahora se muestra una barra de progreso más realista cuando se copia o "
+#~ "mueven data a un dispositivo lento (en vez de mostrar la velocidad del "
+#~ "caché)"
 
-#: data/files.metainfo.xml.in.in:72 data/files.metainfo.xml.in.in:90
-#: data/files.metainfo.xml.in.in:113 data/files.metainfo.xml.in.in:126
-#: data/files.metainfo.xml.in.in:146 data/files.metainfo.xml.in.in:166
-#: data/files.metainfo.xml.in.in:184 data/files.metainfo.xml.in.in:199
-#: data/files.metainfo.xml.in.in:210 data/files.metainfo.xml.in.in:222
-#: data/files.metainfo.xml.in.in:237 data/files.metainfo.xml.in.in:253
-#: data/files.metainfo.xml.in.in:275 data/files.metainfo.xml.in.in:293
-#: data/files.metainfo.xml.in.in:316 data/files.metainfo.xml.in.in:328
-#: data/files.metainfo.xml.in.in:348
-msgid "Minor updates:"
-msgstr "Actualizaciones menores:"
+#~ msgid "Minor updates:"
+#~ msgstr "Actualizaciones menores:"
 
-#: data/files.metainfo.xml.in.in:74 data/files.metainfo.xml.in.in:96
-#: data/files.metainfo.xml.in.in:116 data/files.metainfo.xml.in.in:129
-#: data/files.metainfo.xml.in.in:152 data/files.metainfo.xml.in.in:171
-#: data/files.metainfo.xml.in.in:187 data/files.metainfo.xml.in.in:201
-#: data/files.metainfo.xml.in.in:212 data/files.metainfo.xml.in.in:225
-#: data/files.metainfo.xml.in.in:239 data/files.metainfo.xml.in.in:257
-#: data/files.metainfo.xml.in.in:279 data/files.metainfo.xml.in.in:301
-#: data/files.metainfo.xml.in.in:318 data/files.metainfo.xml.in.in:330
-#: data/files.metainfo.xml.in.in:350
-msgid "Updated translations"
-msgstr "Traducciones actualizadas"
+#~ msgid "Updated translations"
+#~ msgstr "Traducciones actualizadas"
 
-#: data/files.metainfo.xml.in.in:87
-msgid ""
-"The presence of undisplayed hidden files is indicated when there are no "
-"visible files"
-msgstr ""
-"Ahora se indica la presencia de archivos ocultos cuando no aparece ningún "
-"archivo visible"
+#~ msgid ""
+#~ "The presence of undisplayed hidden files is indicated when there are no "
+#~ "visible files"
+#~ msgstr ""
+#~ "Ahora se indica la presencia de archivos ocultos cuando no aparece ningún "
+#~ "archivo visible"
 
-#: data/files.metainfo.xml.in.in:88
-msgid ""
-"Undisplayed hidden files can temporarily be shown in an otherwise empty "
-"folder"
-msgstr ""
-"Archivos ocultos no desplegados pueden verse temporalmente en una carpeta "
-"vacía"
+#~ msgid ""
+#~ "Undisplayed hidden files can temporarily be shown in an otherwise empty "
+#~ "folder"
+#~ msgstr ""
+#~ "Archivos ocultos no desplegados pueden verse temporalmente en una carpeta "
+#~ "vacía"
 
-#: data/files.metainfo.xml.in.in:92
-msgid ""
-"The existing shortcut to focus the sidebar is changed to Ctrl + Alt + Left"
-msgstr ""
-"El atajo existente para seleccionar la barra lateral se cambió a Ctrl + Alt "
-"+ Izquierda"
+#~ msgid ""
+#~ "The existing shortcut to focus the sidebar is changed to Ctrl + Alt + Left"
+#~ msgstr ""
+#~ "El atajo existente para seleccionar la barra lateral se cambió a Ctrl + "
+#~ "Alt + Izquierda"
 
-#: data/files.metainfo.xml.in.in:93
-msgid ""
-"A corresponding shortcut to focus the document is added: Ctrl + Alt + Right"
-msgstr ""
-"Se agregó un atajo correspondiente para seleccionar documentos: Ctrl + Alt + "
-"Derecha"
+#~ msgid ""
+#~ "A corresponding shortcut to focus the document is added: Ctrl + Alt + "
+#~ "Right"
+#~ msgstr ""
+#~ "Se agregó un atajo correspondiente para seleccionar documentos: Ctrl + "
+#~ "Alt + Derecha"
 
-#: data/files.metainfo.xml.in.in:94
-msgid ""
-"Shortcuts involving Left or Right arrow keys now change according whether "
-"the locale is RTL or LTR"
-msgstr ""
-"Los atajos que inculcaran las flechas izquierda o derecha cambian "
-"correspondientemente si la localización es de tipo RTL (derecha a izquierda) "
-"o tipo LTR (izquierda a derecha)"
+#~ msgid ""
+#~ "Shortcuts involving Left or Right arrow keys now change according whether "
+#~ "the locale is RTL or LTR"
+#~ msgstr ""
+#~ "Los atajos que inculcaran las flechas izquierda o derecha cambian "
+#~ "correspondientemente si la localización es de tipo RTL (derecha a "
+#~ "izquierda) o tipo LTR (izquierda a derecha)"
 
-#: data/files.metainfo.xml.in.in:95
-msgid "Allow horizontal scrolling in ListView to ensure all columns visible"
-msgstr ""
-"Ahora se permite el desplazamiento horizontal en «ListView» (vista de lista) "
-"para asegurarse de que todas las columnas sean visibles"
+#~ msgid "Allow horizontal scrolling in ListView to ensure all columns visible"
+#~ msgstr ""
+#~ "Ahora se permite el desplazamiento horizontal en «ListView» (vista de "
+#~ "lista) para asegurarse de que todas las columnas sean visibles"
 
-#: data/files.metainfo.xml.in.in:115
-msgid "Fixed a regression causing a crash if there are too many templates"
-msgstr ""
-"Se corrigió una regresión que causaba una falla grave si se tenían "
-"demasiadas plantillas"
+#~ msgid "Fixed a regression causing a crash if there are too many templates"
+#~ msgstr ""
+#~ "Se corrigió una regresión que causaba una falla grave si se tenían "
+#~ "demasiadas plantillas"
 
-#: data/files.metainfo.xml.in.in:124
-msgid "An option to show a preview pane in Column view is introduced"
-msgstr ""
-"Se ha introducido una opción para mostrar un panel de vista previa en la "
-"vista de columna"
+#~ msgid "An option to show a preview pane in Column view is introduced"
+#~ msgstr ""
+#~ "Se ha introducido una opción para mostrar un panel de vista previa en la "
+#~ "vista de columna"
 
-#: data/files.metainfo.xml.in.in:128
-msgid ""
-"The list of search results now shows matches in the current folder first"
-msgstr ""
-"La lista de los resultados de una búsqueda ahora muestra coincidencias en la "
-"carpeta actual"
+#~ msgid ""
+#~ "The list of search results now shows matches in the current folder first"
+#~ msgstr ""
+#~ "La lista de los resultados de una búsqueda ahora muestra coincidencias en "
+#~ "la carpeta actual"
 
-#: data/files.metainfo.xml.in.in:144
-msgid "A compact date format is introduced"
-msgstr "Se ha introducido un formato de fecha compacto"
+#~ msgid "A compact date format is introduced"
+#~ msgstr "Se ha introducido un formato de fecha compacto"
 
-#: data/files.metainfo.xml.in.in:148
-msgid "The file conflict dialog now shows a missing icon"
-msgstr "El diálogo de conflictos de archivo ahora muestra un icono faltante"
+#~ msgid "The file conflict dialog now shows a missing icon"
+#~ msgstr "El diálogo de conflictos de archivo ahora muestra un icono faltante"
 
-#: data/files.metainfo.xml.in.in:149
-msgid "Flickering of the pathbar with some navigation methods is fixed"
-msgstr ""
-"Se ha corregido el parpadeo de la barra de la ruta que ocurría con algunos "
-"métodos de navegación"
+#~ msgid "Flickering of the pathbar with some navigation methods is fixed"
+#~ msgstr ""
+#~ "Se ha corregido el parpadeo de la barra de la ruta que ocurría con "
+#~ "algunos métodos de navegación"
 
-#: data/files.metainfo.xml.in.in:150
-msgid "The option to set a default app for folders is no longer offered"
-msgstr "Ya no se ofrece una aplicación por defecto para el manejo de carpetas"
+#~ msgid "The option to set a default app for folders is no longer offered"
+#~ msgstr ""
+#~ "Ya no se ofrece una aplicación por defecto para el manejo de carpetas"
 
-#: data/files.metainfo.xml.in.in:151
-msgid "The scrollbar no longer overlays the modification date in List view"
-msgstr ""
-"La barra de desplazamiento ya no se superpone a las fechas de modificación "
-"en la vista de lista"
+#~ msgid "The scrollbar no longer overlays the modification date in List view"
+#~ msgstr ""
+#~ "La barra de desplazamiento ya no se superpone a las fechas de "
+#~ "modificación en la vista de lista"
 
-#: data/files.metainfo.xml.in.in:168
-msgid "Navigation within the Trash folder now works properly"
-msgstr ""
-"La navegación dentro de la carpeta de la papelera ahora funciona "
-"correctamente"
+#~ msgid "Navigation within the Trash folder now works properly"
+#~ msgstr ""
+#~ "La navegación dentro de la carpeta de la papelera ahora funciona "
+#~ "correctamente"
 
-#: data/files.metainfo.xml.in.in:169
-msgid "The view now refreshes properly after permanent deletion of a folder"
-msgstr ""
-"La vista ahora se refresca apropiadamente al borrar una carpeta de manera "
-"permanente"
+#~ msgid "The view now refreshes properly after permanent deletion of a folder"
+#~ msgstr ""
+#~ "La vista ahora se refresca apropiadamente al borrar una carpeta de manera "
+#~ "permanente"
 
-#: data/files.metainfo.xml.in.in:170
-msgid ""
-"The number of template items displayed in the context menu is now limited"
-msgstr ""
-"El número de items de plantilla desplegados en el menú contextual está ahora "
-"limitado"
+#~ msgid ""
+#~ "The number of template items displayed in the context menu is now limited"
+#~ msgstr ""
+#~ "El número de items de plantilla desplegados en el menú contextual está "
+#~ "ahora limitado"
 
-#: data/files.metainfo.xml.in.in:186
-msgid ""
-"The Properties Window now shows the exact date and time the file was last "
-"modified"
-msgstr ""
-"La ventana de propiedades ahora muestra la fecha y hora exactas de la última "
-"modificación de un archivo"
+#~ msgid ""
+#~ "The Properties Window now shows the exact date and time the file was last "
+#~ "modified"
+#~ msgstr ""
+#~ "La ventana de propiedades ahora muestra la fecha y hora exactas de la "
+#~ "última modificación de un archivo"
 
-#: data/files.metainfo.xml.in.in:224
-msgid "Further preparation for porting to Gtk4"
-msgstr "Se realizaron preparaciones para portar a Gtk4"
+#~ msgid "Further preparation for porting to Gtk4"
+#~ msgstr "Se realizaron preparaciones para portar a Gtk4"
 
-#: data/files.metainfo.xml.in.in:255
-msgid "Redesign file permissions view"
-msgstr "Se rediseñó la vista de permisos de archivos"
+#~ msgid "Redesign file permissions view"
+#~ msgstr "Se rediseñó la vista de permisos de archivos"
 
-#: data/files.metainfo.xml.in.in:256
-msgid "Focus sidebar by pressing Ctrl + Left"
-msgstr ""
-"Ahora se puede enfocar la barra lateral presionando Ctrl + Flecha izquierda"
+#~ msgid "Focus sidebar by pressing Ctrl + Left"
+#~ msgstr ""
+#~ "Ahora se puede enfocar la barra lateral presionando Ctrl + Flecha "
+#~ "izquierda"
 
-#: data/files.metainfo.xml.in.in:277
-msgid "Restoring tabs from last time is now optional"
-msgstr "Restaurar pestañas desde la última vez es ahora opcional"
+#~ msgid "Restoring tabs from last time is now optional"
+#~ msgstr "Restaurar pestañas desde la última vez es ahora opcional"
 
-#: data/files.metainfo.xml.in.in:278
-msgid "Drag and select can no longer be done with secondary pointer button"
-msgstr "Ya no es posible arrastrar y seleccionar con el botón secundario"
+#~ msgid "Drag and select can no longer be done with secondary pointer button"
+#~ msgstr "Ya no es posible arrastrar y seleccionar con el botón secundario"
 
-#: data/files.metainfo.xml.in.in:295
-msgid "Discontinue support for dragging bookmark out of sidebar"
-msgstr "Se ha deshabilitado el arrastrar un marcador fuera de la barra lateral"
+#~ msgid "Discontinue support for dragging bookmark out of sidebar"
+#~ msgstr ""
+#~ "Se ha deshabilitado el arrastrar un marcador fuera de la barra lateral"
 
-#: data/files.metainfo.xml.in.in:296
-msgid "Fix unexpected scrolling after renaming a folder"
-msgstr ""
-"Se corrigió un desplazamiento inesperado al cambiar de nombre de una carpeta"
+#~ msgid "Fix unexpected scrolling after renaming a folder"
+#~ msgstr ""
+#~ "Se corrigió un desplazamiento inesperado al cambiar de nombre de una "
+#~ "carpeta"
 
-#: data/files.metainfo.xml.in.in:297
-msgid ""
-"Fixes a crash when switching to viewing as grid under rare circumstances"
-msgstr ""
-"Se corrigió un error grave al cambiar a vista de cuadrícula en "
-"circunstancias específicas"
+#~ msgid ""
+#~ "Fixes a crash when switching to viewing as grid under rare circumstances"
+#~ msgstr ""
+#~ "Se corrigió un error grave al cambiar a vista de cuadrícula en "
+#~ "circunstancias específicas"
 
-#: data/files.metainfo.xml.in.in:298
-msgid "Ensure the selection persists after refreshing the view"
-msgstr ""
-"Se garantiza que los elementos seleccionados persistan al refrescar la "
-"ventana"
+#~ msgid "Ensure the selection persists after refreshing the view"
+#~ msgstr ""
+#~ "Se garantiza que los elementos seleccionados persistan al refrescar la "
+#~ "ventana"
 
-#: data/files.metainfo.xml.in.in:299
-msgid "Fix Files failing to open if trying to restore a disconnected location"
-msgstr ""
-"Se corrigió que Archivos no pudiese ejecutar al tratar de restaurar una "
-"ubicación en una red desconectada"
+#~ msgid ""
+#~ "Fix Files failing to open if trying to restore a disconnected location"
+#~ msgstr ""
+#~ "Se corrigió que Archivos no pudiese ejecutar al tratar de restaurar una "
+#~ "ubicación en una red desconectada"
 
-#: data/files.metainfo.xml.in.in:300
-msgid "Fix the view continuing to show when a location is unmounted"
-msgstr ""
-"Se corrige que la ventana seguía activa cuando una ubicación se desmontaba"
+#~ msgid "Fix the view continuing to show when a location is unmounted"
+#~ msgstr ""
+#~ "Se corrige que la ventana seguía activa cuando una ubicación se desmontaba"
 
-#: data/files.metainfo.xml.in.in:346
-msgid ""
-"New Tab Bar with improved animations, smoother drag-and-drop, and "
-"reorganized tab context menus"
-msgstr ""
-"La barra de nueva pestaña tiene animaciones mejoradas, un arrastrar y soltar "
-"más suave y se reorganizaron los menús contextuales de las pestañas"
+#~ msgid ""
+#~ "New Tab Bar with improved animations, smoother drag-and-drop, and "
+#~ "reorganized tab context menus"
+#~ msgstr ""
+#~ "La barra de nueva pestaña tiene animaciones mejoradas, un arrastrar y "
+#~ "soltar más suave y se reorganizaron los menús contextuales de las pestañas"
 
-#: data/io.elementary.files.policy.in.in:10
-msgid "Run Pantheon Files as Administrator"
-msgstr "Ejecutar Archivos de Pantheon como administrador"
+#~ msgid "Run Pantheon Files as Administrator"
+#~ msgstr "Ejecutar Archivos de Pantheon como administrador"
 
-#: data/io.elementary.files.policy.in.in:11
-msgid "Authentication is required to run Files as Administrator"
-msgstr "Es necesario autenticarse para ejecutar Archivos como administrador"
+#~ msgid "Authentication is required to run Files as Administrator"
+#~ msgstr "Es necesario autenticarse para ejecutar Archivos como administrador"
 
 #~ msgid "File Manager"
 #~ msgstr "Gestor de archivos"
