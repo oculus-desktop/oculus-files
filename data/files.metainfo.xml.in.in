@@ -11,20 +11,21 @@
   <summary>Browse and manage files and folders</summary>
   <description>
     <p>Easily copy, move, and rename your files, or use folders to stay organized. Whether you like files in lists, grids or columns, you can always find them right away. Access all your files, whether locally, on an external device or remotely using FTP, SFTP, AFP, Webdav, or Windows share.</p>
+    <p>Based on upstream work by elementary, Inc.</p>
   </description>
 
   <screenshots>
     <screenshot type="default">
       <caption>Quick access to settings like zoom levels and hidden files</caption>
-      <image>https://raw.githubusercontent.com/elementary/files/7.3.3/data/screenshot-grid.png</image>
+      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-desktop/HEAD/data/screenshot-grid.png</image>
     </screenshot>
     <screenshot>
       <caption>See more metadata at a glance in List view</caption>
-      <image>https://raw.githubusercontent.com/elementary/files/7.3.3/data/screenshot-list.png</image>
+      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-desktop/HEAD/data/screenshot-list.png</image>
     </screenshot>
     <screenshot>
       <caption>Browse complex trees faster with Column view</caption>
-      <image>https://raw.githubusercontent.com/elementary/files/7.3.3/data/screenshot-column.png</image>
+      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-desktop/HEAD/data/screenshot-column.png</image>
     </screenshot>
   </screenshots>
 
@@ -49,17 +50,14 @@
   </supports>
 
 
-  <url type="homepage">https://elementary.io/</url>
-  <url type="bugtracker">https://github.com/elementary/files/issues</url>
-  <url type="donation">https://elementary.io/get-involved#funding</url>
-  <url type="help">https://github.com/elementary/files/discussions/categories/q-a</url>
-  <url type="translate">https://l10n.elementary.io/projects/files</url>
+  <url type="homepage">https://oculusdesktop.com/</url>
+  <url type="bugtracker">https://github.com/oculus-desktop/os-image/issues</url>
+  <url type="help">https://oculusdesktop.com/help</url>
 
-  <developer id="org.elementaryos">
-    <name>elementary, Inc.</name>
+  <developer id="com.oculusdesktop">
+    <name>Oculus Desktop Project</name>
   </developer>
-  <project_group>elementary</project_group>
-  <update_contact>contact_at_elementary.io</update_contact>
+  <project_group>Oculus Desktop</project_group>
 
   <releases>
     <release version="7.3.3" date="2026-10-09" urgency="medium">
@@ -75,8 +73,8 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2818">Transfer progress bar finishes too fast</issue>
-        <issue url="https://github.com/elementary/files/issues/2821">App crashes when trying to unmount a volume being used by another app
+        <issue>Transfer progress bar finishes too fast</issue>
+        <issue>App crashes when trying to unmount a volume being used by another app
 </issue>
       </issues>
     </release>
@@ -97,15 +95,15 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/1278">Ignore hidden files for 'this folder is empty' message</issue>
-        <issue url="https://github.com/elementary/files/issues/1992">List view columns can extend outside of viewport without scrolling</issue>
-        <issue url="https://github.com/elementary/files/issues/2658">Drag and drop files into a folder doesn't always work</issue>
-        <issue url="https://github.com/elementary/files/issues/2677">When renaming a file pressing CTRL+LEFT makes the focus move to the left column of Files</issue>
-        <issue url="https://github.com/elementary/files/issues/2772">Doing a drag-drop operation in reverse fails</issue>
-        <issue url="https://github.com/elementary/files/issues/2781">Sudden surge in memory usage when right clicking big jpg file</issue>
-        <issue url="https://github.com/elementary/files/issues/2787">Screenshots need updating</issue>
-        <issue url="https://github.com/elementary/files/issues/2788">Miller columns: the right-hand column appears blank</issue>
-        <issue url="https://github.com/elementary/files/issues/2797">Correct RTL accelerator arrow keys</issue>
+        <issue>Ignore hidden files for 'this folder is empty' message</issue>
+        <issue>List view columns can extend outside of viewport without scrolling</issue>
+        <issue>Drag and drop files into a folder doesn't always work</issue>
+        <issue>When renaming a file pressing CTRL+LEFT makes the focus move to the left column of Files</issue>
+        <issue>Doing a drag-drop operation in reverse fails</issue>
+        <issue>Sudden surge in memory usage when right clicking big jpg file</issue>
+        <issue>Screenshots need updating</issue>
+        <issue>Miller columns: the right-hand column appears blank</issue>
+        <issue>Correct RTL accelerator arrow keys</issue>
       </issues>
     </release>
     <release version="7.3.1" date="2026-05-08" urgency="medium">
@@ -130,11 +128,11 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/1194">Renaming field is misplaced when scrolling</issue>
-        <issue url="https://github.com/elementary/files/issues/1601">(Mixed mode) clicking on a file should open its details in the next column</issue>
-        <issue url="https://github.com/elementary/files/issues/2015">Search results should list folders and files "In this folder" on top</issue>
-        <issue url="https://github.com/elementary/files/issues/2672">Searching for a file in the current folder and moving it elsewhere results in a File not Found screen</issue>
-        <issue url="https://github.com/elementary/files/issues/2715">Miller view: action buttons do not reappear after navigating back to trash:// </issue>
+        <issue>Renaming field is misplaced when scrolling</issue>
+        <issue>(Mixed mode) clicking on a file should open its details in the next column</issue>
+        <issue>Search results should list folders and files "In this folder" on top</issue>
+        <issue>Searching for a file in the current folder and moving it elsewhere results in a File not Found screen</issue>
+        <issue>Miller view: action buttons do not reappear after navigating back to trash:// </issue>
       </issues>
     </release>
     <release version="7.2.0" date="2025-12-08" urgency="medium">
@@ -153,12 +151,12 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2665">Only allow setting default app for regular files, not folders</issue>
-        <issue url="https://github.com/elementary/files/issues/1602">Path bar sometimes flickers when changing folders</issue>
-        <issue url="https://github.com/elementary/files/issues/1538">Listview Vertical scrollbar is on top of modified date column information</issue>
-        <issue url="https://github.com/elementary/files/issues/1475">F1 sending people to StackExchange feels… weird</issue>
-        <issue url="https://github.com/elementary/files/issues/1219">Option to make the list view more compact</issue>
-        <issue url="https://github.com/elementary/files/issues/695">No icon of original file in replace dialog</issue>
+        <issue>Only allow setting default app for regular files, not folders</issue>
+        <issue>Path bar sometimes flickers when changing folders</issue>
+        <issue>Listview Vertical scrollbar is on top of modified date column information</issue>
+        <issue>F1 sending people to StackExchange feels… weird</issue>
+        <issue>Option to make the list view more compact</issue>
+        <issue>No icon of original file in replace dialog</issue>
       </issues>
     </release>
     <release version="7.1.6" date="2025-10-24" urgency="medium">
@@ -172,10 +170,10 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2647">Directory "unrolling" broken in Trash folder</issue>
-        <issue url="https://github.com/elementary/files/issues/2643">Right-clicking on the white space in the home folder freezes Files when XDG_TEMPLATES_DIR="$HOME/" </issue>
-        <issue url="https://github.com/elementary/files/issues/2623">File Manager does not refresh state of the current path automatically</issue>
-        <issue url="https://github.com/elementary/files/issues/241">Entering a folder in trash loses the trash:// scheme</issue>
+        <issue>Directory "unrolling" broken in Trash folder</issue>
+        <issue>Right-clicking on the white space in the home folder freezes Files when XDG_TEMPLATES_DIR="$HOME/" </issue>
+        <issue>File Manager does not refresh state of the current path automatically</issue>
+        <issue>Entering a folder in trash loses the trash:// scheme</issue>
 
       </issues>
     </release>
@@ -188,10 +186,10 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2637">Issue with folder name containing single quotes</issue>
-        <issue url="https://github.com/elementary/files/issues/2615">Files with names containing # characters are not transferred correctly</issue>
-        <issue url="https://github.com/elementary/files/issues/2608">File information should show *exact* time of change</issue>
-        <issue url="https://github.com/elementary/files/issues/1224">Creating a new file/folder in an empty folder momentarily shows labels too big</issue>
+        <issue>Issue with folder name containing single quotes</issue>
+        <issue>Files with names containing # characters are not transferred correctly</issue>
+        <issue>File information should show *exact* time of change</issue>
+        <issue>Creating a new file/folder in an empty folder momentarily shows labels too big</issue>
       </issues>
     </release>
     <release version="7.1.4" date="2025-06-20" urgency="medium">
@@ -202,7 +200,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2602">Copy/Paste and DnD no longer work after release v7.1.3</issue>
+        <issue>Copy/Paste and DnD no longer work after release v7.1.3</issue>
       </issues>
     </release>
     <release version="7.1.3" date="2025-06-17" urgency="medium">
@@ -213,8 +211,8 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2594">Drag and drop a file from Files to another app somehow broke</issue>
-        <issue url="https://github.com/elementary/files/issues/2203">Drive does not stop on "Safely Remove"</issue>
+        <issue>Drag and drop a file from Files to another app somehow broke</issue>
+        <issue>Drive does not stop on "Safely Remove"</issue>
       </issues>
     </release>
     <release version="7.1.2" date="2025-06-09" urgency="medium">
@@ -226,9 +224,9 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2581">Files hangs on unplugging unmounted drive</issue>
-        <issue url="https://github.com/elementary/files/issues/2574">Context menu for Storage items only shows if secondary click on eject icon</issue>
-        <issue url="https://github.com/elementary/files/issues/2570">Cannot select part of text with mouse when renaming</issue>
+        <issue>Files hangs on unplugging unmounted drive</issue>
+        <issue>Context menu for Storage items only shows if secondary click on eject icon</issue>
+        <issue>Cannot select part of text with mouse when renaming</issue>
       </issues>
     </release>
 
@@ -240,11 +238,11 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2523">Entering a path into the pathbar no longer possible</issue>
-        <issue url="https://github.com/elementary/files/issues/1844">Tab opened with gvfs-admin backend does not show "As Administrator"</issue>
-        <issue url="https://github.com/elementary/files/issues/2491">Templates folder: In "New >" menu, the hierarchy of templates is flattened</issue>
-        <issue url="https://github.com/elementary/files/issues/2524">Open As Administrator: Files does not follow stylesheet</issue>
-        <issue url="https://github.com/elementary/files/issues/2512">Scroll gesture stops working after permanently deleting a file</issue>
+        <issue>Entering a path into the pathbar no longer possible</issue>
+        <issue>Tab opened with gvfs-admin backend does not show "As Administrator"</issue>
+        <issue>Templates folder: In "New >" menu, the hierarchy of templates is flattened</issue>
+        <issue>Open As Administrator: Files does not follow stylesheet</issue>
+        <issue>Scroll gesture stops working after permanently deleting a file</issue>
       </issues>
     </release>
 
@@ -258,15 +256,15 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2214">When opened with specific file to select, the view is not showing that file</issue>
-        <issue url="https://github.com/elementary/files/issues/2327">The thumbnail does not update</issue>
-        <issue url="https://github.com/elementary/files/issues/2439">Build Failures</issue>
-        <issue url="https://github.com/elementary/files/issues/2451">pressing spacebar no longer opens selected file</issue>
-        <issue url="https://github.com/elementary/files/issues/2455">No large thumbnails</issue>
-        <issue url="https://github.com/elementary/files/issues/2483">With multiple files selected, clicking the right mouse button deselects everything</issue>
-        <issue url="https://github.com/elementary/files/issues/2492">List view : Cannot close subfolder view for a folder</issue>
-        <issue url="https://github.com/elementary/files/issues/2495">Segfault when opening folders that have just been pasted into an empty folder</issue>
-        <issue url="https://github.com/elementary/files/issues/2498">Cannot use search at all in Wayland session</issue>
+        <issue>When opened with specific file to select, the view is not showing that file</issue>
+        <issue>The thumbnail does not update</issue>
+        <issue>Build Failures</issue>
+        <issue>pressing spacebar no longer opens selected file</issue>
+        <issue>No large thumbnails</issue>
+        <issue>With multiple files selected, clicking the right mouse button deselects everything</issue>
+        <issue>List view : Cannot close subfolder view for a folder</issue>
+        <issue>Segfault when opening folders that have just been pasted into an empty folder</issue>
+        <issue>Cannot use search at all in Wayland session</issue>
       </issues>
     </release>
 
@@ -280,11 +278,11 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2345">Hiding Files and Folders Without Adding dot in the File Name</issue>
-        <issue url="https://github.com/elementary/files/issues/2357">Unexpected selection after creating a new file</issue>
-        <issue url="https://github.com/elementary/files/issues/2394">Completion sometimes is incorrect</issue>
-        <issue url="https://github.com/elementary/files/issues/2395">Completion fails outside current folder</issue>
-        <issue url="https://github.com/elementary/files/issues/2397">Rename doesn't allow to type any characters</issue>
+        <issue>Hiding Files and Folders Without Adding dot in the File Name</issue>
+        <issue>Unexpected selection after creating a new file</issue>
+        <issue>Completion sometimes is incorrect</issue>
+        <issue>Completion fails outside current folder</issue>
+        <issue>Rename doesn't allow to type any characters</issue>
       </issues>
     </release>
 
@@ -302,12 +300,12 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2292">Don't depend on LibPlank</issue>
-        <issue url="https://github.com/elementary/files/issues/2325">Unexpected scroll to bottom after renaming folder</issue>
-        <issue url="https://github.com/elementary/files/issues/2326">Switching to View as Grid with large thumbnails and containing a link to an image crashes Files</issue>
-        <issue url="https://github.com/elementary/files/issues/2328">Selection changes on refreshing the view</issue>
-        <issue url="https://github.com/elementary/files/issues/2330">Files does not open if restoring disconnected location into Column View</issue>
-        <issue url="https://github.com/elementary/files/issues/2337">Unmounting a location does not close the view</issue>
+        <issue>Don't depend on LibPlank</issue>
+        <issue>Unexpected scroll to bottom after renaming folder</issue>
+        <issue>Switching to View as Grid with large thumbnails and containing a link to an image crashes Files</issue>
+        <issue>Selection changes on refreshing the view</issue>
+        <issue>Files does not open if restoring disconnected location into Column View</issue>
+        <issue>Unmounting a location does not close the view</issue>
       </issues>
     </release>
 
@@ -319,7 +317,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2320">Segmentation fault when opening a folder with xdg-open or keyboard shortcut</issue>
+        <issue>Segmentation fault when opening a folder with xdg-open or keyboard shortcut</issue>
       </issues>
     </release>
 
@@ -331,11 +329,11 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/1753">Files crashes immediately after opening</issue>
-        <issue url="https://github.com/elementary/files/issues/2315">Navigating to empty folder and back reliably crashes Files</issue>
-        <issue url="https://github.com/elementary/files/issues/2309">Files no longer recognises URI parameter on command line</issue>
-        <issue url="https://github.com/elementary/files/issues/2305">Help option does not work if there is a busy Files process</issue>
-        <issue url="https://github.com/elementary/files/issues/2295">Refresh required before cut/paste will work if file is renamed</issue>
+        <issue>Files crashes immediately after opening</issue>
+        <issue>Navigating to empty folder and back reliably crashes Files</issue>
+        <issue>Files no longer recognises URI parameter on command line</issue>
+        <issue>Help option does not work if there is a busy Files process</issue>
+        <issue>Refresh required before cut/paste will work if file is renamed</issue>
       </issues>
     </release>
 
@@ -351,64 +349,64 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/files/issues/491">Color tag is not restored when the file or folder is untrashed</issue>
-        <issue url="https://github.com/elementary/files/issues/1208">Wishlist idea: use extended file attributes for tags</issue>
-        <issue url="https://github.com/elementary/files/issues/1339">When Single Tab, DnD will create a new window</issue>
-        <issue url="https://github.com/elementary/files/issues/2179">Refresh of sort order doesn't happen automatically</issue>
-        <issue url="https://github.com/elementary/files/issues/2235">Opening from another apps remove the tabs history</issue>
-        <issue url="https://github.com/elementary/files/issues/2271">Weird file appeared alongside an edited text file ended with ~ </issue>
-        <issue url="https://github.com/elementary/files/issues/2288">New files don't show in folder until the view is refreshed</issue>
+        <issue>Color tag is not restored when the file or folder is untrashed</issue>
+        <issue>Wishlist idea: use extended file attributes for tags</issue>
+        <issue>When Single Tab, DnD will create a new window</issue>
+        <issue>Refresh of sort order doesn't happen automatically</issue>
+        <issue>Opening from another apps remove the tabs history</issue>
+        <issue>Weird file appeared alongside an edited text file ended with ~ </issue>
+        <issue>New files don't show in folder until the view is refreshed</issue>
       </issues>
     </release>
 
     <release version="6.4.1" date="2023-07-10" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2238">copying folders copies all its children</issue>
+        <issue>copying folders copies all its children</issue>
       </issues>
     </release>
 
     <release version="6.4.0" date="2023-06-29" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2195">When viewing a folder, externally created hidden files are shown</issue>
-        <issue url="https://github.com/elementary/files/issues/2172">Hangs when a folder with a large number of files needs to be shown</issue>
-        <issue url="https://github.com/elementary/files/issues/2216">Renaming or replacing a file leaves a temporary file in the same directory</issue>
+        <issue>When viewing a folder, externally created hidden files are shown</issue>
+        <issue>Hangs when a folder with a large number of files needs to be shown</issue>
+        <issue>Renaming or replacing a file leaves a temporary file in the same directory</issue>
       </issues>
     </release>
 
     <release version="6.3.1" date="2023-04-05" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/files/issues/1161">Force update of git status when folder is refreshed</issue>
-        <issue url="https://github.com/elementary/files/issues/2141">Reinstate mount option in storage menu</issue>
-        <issue url="https://github.com/elementary/files/issues/2148">Fix crash when entering path on other Linux</issue>
-        <issue url="https://github.com/elementary/files/issues/2151">Fix no norubberband selection in List View if started outside list</issue>
-        <issue url="https://github.com/elementary/files/issues/2152">Fix List View selection not persisting when changing to Icon View</issue>
-        <issue url="https://github.com/elementary/files/issues/2153">Property overlay doesn't appear when selection is created by drag-drop or paste</issue>
-        <issue url="https://github.com/elementary/files/issues/2168">Git status: Some folders ignored incorrectly</issue>
+        <issue>Force update of git status when folder is refreshed</issue>
+        <issue>Reinstate mount option in storage menu</issue>
+        <issue>Fix crash when entering path on other Linux</issue>
+        <issue>Fix no norubberband selection in List View if started outside list</issue>
+        <issue>Fix List View selection not persisting when changing to Icon View</issue>
+        <issue>Property overlay doesn't appear when selection is created by drag-drop or paste</issue>
+        <issue>Git status: Some folders ignored incorrectly</issue>
       </issues>
     </release>
 
     <release version="6.3.0" date="2023-02-27" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/files/issues/593">Zooming is hidden</issue>
-        <issue url="https://github.com/elementary/files/issues/1163">Invert logic of Show/Hide Thumbnails</issue>
-        <issue url="https://github.com/elementary/files/issues/1781">Some devices not accessible by MTP or PTP</issue>
-        <issue url="https://github.com/elementary/files/issues/1997">Path completion should be case sensitive</issue>
-        <issue url="https://github.com/elementary/files/issues/2047">Filechooser default typing action is search instead of rename</issue>
+        <issue>Zooming is hidden</issue>
+        <issue>Invert logic of Show/Hide Thumbnails</issue>
+        <issue>Some devices not accessible by MTP or PTP</issue>
+        <issue>Path completion should be case sensitive</issue>
+        <issue>Filechooser default typing action is search instead of rename</issue>
       </issues>
     </release>
 
     <release version="6.2.2" date="2023-02-03" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/files/pull/2122">Avoid crashes when disconnecting the provider</issue>
-        <issue url="https://github.com/elementary/files/issues/2115">Paste into folder menu item doesn't work</issue>
-        <issue url="https://github.com/elementary/files/pull/2107">Improve double-click setting label</issue>
-        <issue url="https://github.com/elementary/files/issues/2105">Sidebar icons sometimes change</issue>
+        <issue>Avoid crashes when disconnecting the provider</issue>
+        <issue>Paste into folder menu item doesn't work</issue>
+        <issue>Improve double-click setting label</issue>
+        <issue>Sidebar icons sometimes change</issue>
       </issues>
     </release>
 
     <release version="6.2.1" date="2022-11-15" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/files/issues/2098">New empty file closes the app</issue>
+        <issue>New empty file closes the app</issue>
       </issues>
     </release>
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Portal service (Pantheon Files)
+Description=Portal service (Files)
 
 [Service]
 Type=dbus
