@@ -308,6 +308,25 @@ public abstract class Sidebar.AbstractMountableRow : Sidebar.BookmarkRow, Sideba
             info = null;
         }
 
+        /* Oculus Desktop: on a bootc/composefs image "/" is a tiny read-only overlay that always reports
+         * 100% full. Report the filesystem holding the user's data (the home directory) instead.
+         * Removal condition: upstream handles read-only composefs/overlay roots. */
+        if (info != null && root.get_path () == "/") {
+            var fs_type = info.get_attribute_string (FileAttribute.FILESYSTEM_TYPE);
+            if (fs_type == "overlay" || fs_type == "composefs") {
+                try {
+                    var home = File.new_for_path (Environment.get_home_dir ());
+                    info = yield home.query_filesystem_info_async ("filesystem::*", 0, update_cancellable);
+                } catch (GLib.Error error) {
+                    if (!(error is IOError.CANCELLED)) {
+                        warning ("Error querying home filesystem info: %s", error.message);
+                    }
+
+                    info = null;
+                }
+            }
+        }
+
         if (update_cancellable.is_cancelled () || info == null) {
             return false;
         } else {
