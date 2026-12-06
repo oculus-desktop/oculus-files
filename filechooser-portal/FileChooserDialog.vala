@@ -116,8 +116,11 @@ public class Files.FileChooserDialog : Hdy.Window, Xdp.Request {
         header.pack_start (previous_button);
         header.pack_start (next_button);
 
+        /* local_only is off so cloud and network mounts (Google Drive, OneDrive, ...) are listed in the
+         * sidebar. Results are still handed to apps as local paths, see to_local_uri (). */
         chooser = new Gtk.FileChooserWidget (action) {
-            vexpand = true
+            vexpand = true,
+            local_only = false
         };
 
         var cancel_button = new Gtk.Button.with_label (_("Cancel"));
@@ -431,8 +434,23 @@ public class Files.FileChooserDialog : Hdy.Window, Xdp.Request {
         chooser.set_current_name (text);
     }
 
+    /* Apps (especially sandboxed ones) can only use local files, so locations on GVfs mounts are returned as their
+     * FUSE path (gvfs-fuse), which the portal exposes through the document portal. Locations without a local path are
+     * returned unchanged. */
+    private static string to_local_uri (GLib.File file) {
+        if (!file.is_native ()) {
+            var path = file.get_path ();
+            if (path != null) {
+                return GLib.File.new_for_path (path).get_uri ();
+            }
+        }
+
+        return file.get_uri ();
+    }
+
     public string get_uri () {
-        return chooser.get_uri ();
+        var file = chooser.get_file ();
+        return file != null ? to_local_uri (file) : chooser.get_uri ();
     }
 
     public void set_uri (string uri) {
@@ -442,15 +460,16 @@ public class Files.FileChooserDialog : Hdy.Window, Xdp.Request {
     public string[] get_uris () {
         string[] uris = {};
 
-        chooser.get_uris ().foreach ((uri) => {
-            uris += uri;
+        chooser.get_files ().foreach ((file) => {
+            uris += to_local_uri (file);
         });
 
         return uris;
     }
 
     public GLib.File get_file () {
-        return chooser.get_file ();
+        var file = chooser.get_file ();
+        return file != null ? GLib.File.new_for_uri (to_local_uri (file)) : file;
     }
 
     public void add_choice (FileChooserChoice choice) {
