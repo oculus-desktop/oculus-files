@@ -47,7 +47,7 @@ namespace Files.View.Chrome {
             GLib.File root = mount.get_root ();
             set_path (root.get_path ());
             protocol = false;
-            gicon = mount.get_icon ();
+            gicon = Files.get_cloud_icon (root.get_uri (), mount.get_icon ());
             break_loop = true;
             text_displayed = mount.get_name ();
         }

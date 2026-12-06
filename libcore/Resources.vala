@@ -32,6 +32,8 @@ namespace Files {
     public const string ICON_FOLDER_MUSIC_SYMBOLIC = "folder-music-symbolic";
     public const string ICON_FOLDER_PICTURES_SYMBOLIC = "folder-pictures-symbolic";
     public const string ICON_FOLDER_PUBLICSHARE_SYMBOLIC = "folder-publicshare-symbolic";
+    public const string ICON_FOLDER_ONEDRIVE = "folder-onedrive";
+    public const string ICON_FOLDER_GOOGLE_DRIVE = "folder-google-drive";
     public const string ICON_FOLDER_REMOTE = "folder-remote";
     public const string ICON_FOLDER_REMOTE_SYMBOLIC = "folder-remote-symbolic";
     public const string ICON_FOLDER_TEMPLATES_SYMBOLIC = "folder-templates-symbolic";
@@ -78,6 +80,20 @@ namespace Files {
     public const int16 DEFAULT_POPUP_MENU_DISPLACEMENT = 2;
 
     public const string[] SKIP_IMAGES = {"image/svg+xml", "image/tiff", "image/jp2"};
+
+    /* Cloud storage mounted through GVfs (GNOME Online Accounts) gets a provider specific icon
+     * instead of the generic network icon supplied by the volume monitor. */
+    public GLib.Icon get_cloud_icon (string? uri, GLib.Icon fallback) {
+        var scheme = uri != null ? GLib.Uri.parse_scheme (uri) : null;
+        switch (scheme) {
+            case "onedrive":
+                return new GLib.ThemedIcon.with_default_fallbacks (ICON_FOLDER_ONEDRIVE);
+            case "google-drive":
+                return new GLib.ThemedIcon.with_default_fallbacks (ICON_FOLDER_GOOGLE_DRIVE);
+            default:
+                return fallback;
+        }
+    }
 
     public string protocol_to_name (string protocol) {
         /* Deal with protocol with or without : or / characters at the end */

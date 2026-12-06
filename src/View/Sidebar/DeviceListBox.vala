@@ -186,7 +186,7 @@ public class Sidebar.DeviceListBox : Gtk.Box, Sidebar.SidebarListInterface {
         add_bookmark (
             volume.get_name (),
             mount != null ? mount.get_default_location ().get_uri () : "",
-            volume.get_icon (),
+            Files.get_cloud_icon (volume.get_activation_root () != null ? volume.get_activation_root ().get_uri () : null, volume.get_icon ()),
             volume.get_uuid (),
             null,
             volume,
@@ -211,7 +211,7 @@ public class Sidebar.DeviceListBox : Gtk.Box, Sidebar.SidebarListInterface {
         add_bookmark (
             mount.get_name (),
             path,
-            mount.get_icon (),
+            Files.get_cloud_icon (mount.get_root ().get_uri (), mount.get_icon ()),
             uuid,
             null,
             null,
