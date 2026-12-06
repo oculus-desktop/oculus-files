@@ -441,7 +441,12 @@ public class Files.FileChooserDialog : Hdy.Window, Xdp.Request {
         if (!file.is_native ()) {
             var path = file.get_path ();
             if (path != null) {
-                return GLib.File.new_for_path (path).get_uri ();
+                /* Not File.new_for_path (): GVfs maps FUSE paths straight back to their mount's URI */
+                try {
+                    return GLib.Filename.to_uri (path, null);
+                } catch (Error e) {
+                    warning ("Could not convert %s to a URI: %s", path, e.message);
+                }
             }
         }
 
