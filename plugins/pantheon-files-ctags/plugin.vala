@@ -97,7 +97,7 @@ public class Files.Plugins.CTags : Files.Plugins.Base {
 
         static construct {
             css_provider = new Gtk.CssProvider ();
-            css_provider.load_from_resource ("io/elementary/files/ColorButton.css");
+            css_provider.load_from_resource ("/com/oculusdesktop/files/ColorButton.css");
         }
 
         public ColorButton (string color_name) {
