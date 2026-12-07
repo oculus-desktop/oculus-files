@@ -48,6 +48,66 @@ public class Sidebar.NetworkListBox : Gtk.Box, Sidebar.SidebarListInterface {
         list_box.row_selected.connect (list_box.select_row);
 
         list_box.set_sort_func (network_sort_func);
+
+        connect_tailscale ();
+    }
+
+    /* Devices on the tailnet, from the oculus-tailscale session service (never started from here). */
+    private DBusProxy? tailscale = null;
+
+    private void connect_tailscale () {
+        DBusProxy.create_for_bus.begin (
+            BusType.SESSION, DBusProxyFlags.DO_NOT_AUTO_START, null,
+            "com.oculusdesktop.tailscale", "/com/oculusdesktop/Tailscale1", "com.oculusdesktop.Tailscale1", null,
+            (obj, res) => {
+                try {
+                    tailscale = DBusProxy.create_for_bus.end (res);
+                    tailscale.g_properties_changed.connect (() => refresh ());
+                    tailscale.notify["g-name-owner"].connect (() => refresh ());
+                    refresh ();
+                } catch (Error e) {
+                    debug ("Tailscale is not available: %s", e.message);
+                }
+            }
+        );
+    }
+
+    private void add_tailnet_peers () {
+        if (tailscale == null) {
+            return;
+        }
+
+        var state = tailscale.get_cached_property ("State");
+        var peers = tailscale.get_cached_property ("Peers");
+        if (state == null || peers == null || state.get_string () != "Running") {
+            return;
+        }
+
+        try {
+            var parser = new Json.Parser ();
+            parser.load_from_data (peers.get_string ());
+            foreach (var element in parser.get_root ().get_array ().get_elements ()) {
+                var peer = element.get_object ();
+                if (!peer.get_boolean_member ("online") || peer.get_string_member ("ip") == "") {
+                    continue;
+                }
+
+                var name = peer.get_string_member ("name");
+                var row = add_bookmark (
+                    _("%s (Tailscale)").printf (name),
+                    "sftp://%s/".printf (peer.get_string_member ("ip")),
+                    new ThemedIcon ("computer"),
+                    true,
+                    true,
+                    null,
+                    null
+                );
+
+                row.set_tooltip_text (_("Browse the files of %s over Tailscale SSH").printf (name));
+            }
+        } catch (Error e) {
+            warning ("Could not read the Tailscale devices: %s", e.message);
+        }
     }
 
     private int network_sort_func (Gtk.ListBoxRow? row1, Gtk.ListBoxRow? row2) {
@@ -139,6 +199,8 @@ public class Sidebar.NetworkListBox : Gtk.Box, Sidebar.SidebarListInterface {
         foreach (unowned Mount mount in VolumeMonitor.@get ().get_mounts ()) {
             bookmark_mount_if_not_shadowed (mount);
         }
+
+        add_tailnet_peers ();
     }
 
     public void select_uri (string uri) {

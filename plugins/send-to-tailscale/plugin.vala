@@ -25,13 +25,29 @@ public class Files.Plugins.SendToTailscale : Files.Plugins.Base {
             return;
         }
 
-        string[] paths = get_paths (gof_files);
-        if (paths.length == 0) {
+        var devices = online_devices ();
+        if (devices == null) {
             return;
         }
 
-        var devices = online_devices ();
-        if (devices == null) {
+        var menu = (Gtk.Menu) widget;
+
+        // A single folder can be shared with the tailnet (Tailscale Serve); the sign-off for making it public lives in Settings
+        if (gof_files.length () == 1 && gof_files.data.is_directory && gof_files.data.location.get_path () != null) {
+            var folder = gof_files.data.location.get_path ();
+            var separator = new Gtk.SeparatorMenuItem ();
+            var share_item = new Gtk.MenuItem.with_label (_("Share Over Tailscale"));
+            share_item.activate.connect (() => share_folder (folder));
+            menu.append (separator);
+            menu.append (share_item);
+            menu.show_all ();
+            plugins.menuitem_references.add (separator);
+            plugins.menuitem_references.add (share_item);
+            return;
+        }
+
+        string[] paths = get_paths (gof_files);
+        if (paths.length == 0) {
             return;
         }
 
@@ -55,7 +71,6 @@ public class Files.Plugins.SendToTailscale : Files.Plugins.Base {
             submenu = submenu
         };
 
-        var menu = (Gtk.Menu) widget;
         menu.append (separator);
         menu.append (send_item);
         menu.show_all ();
@@ -125,6 +140,21 @@ public class Files.Plugins.SendToTailscale : Files.Plugins.Base {
                 } catch (Error e) {
                     // The service shows its own notification for a failed transfer
                     warning ("Could not send files over Tailscale: %s", e.message);
+                }
+            }
+        );
+    }
+
+    private void share_folder (string path) {
+        bus.call.begin (
+            BUS_NAME, OBJECT_PATH, INTERFACE, "ShareFolder",
+            new Variant ("(sb)", path, false), null,
+            DBusCallFlags.NONE, -1, null,
+            (obj, res) => {
+                try {
+                    bus.call.end (res);
+                } catch (Error e) {
+                    warning ("Could not share the folder over Tailscale: %s", e.message);
                 }
             }
         );
