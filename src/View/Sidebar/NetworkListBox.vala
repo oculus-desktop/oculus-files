@@ -96,7 +96,7 @@ public class Sidebar.NetworkListBox : Gtk.Box, Sidebar.SidebarListInterface {
                 var row = add_bookmark (
                     _("%s (Tailscale)").printf (name),
                     "sftp://%s/".printf (peer.get_string_member ("ip")),
-                    new ThemedIcon ("computer"),
+                    new ThemedIcon ("com.oculusdesktop.tailscale"),
                     true,
                     true,
                     null,
