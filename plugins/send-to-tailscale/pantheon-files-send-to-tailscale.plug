@@ -1,0 +1,3 @@
+[Plugin]
+Name=Send to Tailscale
+File=libpantheon-files-send-to-tailscale.so
