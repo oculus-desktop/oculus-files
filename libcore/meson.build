@@ -100,6 +100,7 @@ pantheon_files_core_library = shared_library(
     pantheon_files_core_name,
     pantheon_files_core_files,
     resources,
+    c_args: '-D_GNU_SOURCE',
     dependencies : [ pantheon_files_core_deps, pantheon_file_core_c_dep ],
     install: true,
     install_dir: [true, join_paths(get_option('prefix'), get_option('includedir'), pantheon_files_core_name), true],

@@ -41,6 +41,8 @@ namespace Files {
         private const int MAX_TEMPLATES = 2048;
 
         private const Gtk.TargetEntry [] DRAG_TARGETS = {
+            // First, so that sandboxed destinations take it in preference to a bare path they cannot read
+            {DndHandler.PORTAL_FILE_TRANSFER_TARGET, Gtk.TargetFlags.OTHER_APP, Files.TargetType.PORTAL_FILE_TRANSFER},
             {"text/plain", Gtk.TargetFlags.SAME_APP, Files.TargetType.STRING},
             {"text/plain", Gtk.TargetFlags.OTHER_APP, Files.TargetType.STRING},
             {"text/uri-list", Gtk.TargetFlags.SAME_APP, Files.TargetType.TEXT_URI_LIST},
@@ -1571,6 +1573,9 @@ namespace Files {
                     break;
                 case TargetType.TEXT_URI_LIST:
                     DndHandler.set_selection_data_as_file_list (selection_data, source_drag_file_list);
+                    break;
+                case TargetType.PORTAL_FILE_TRANSFER:
+                    DndHandler.set_selection_data_as_portal_transfer (selection_data, source_drag_file_list);
                     break;
                 default:
                     warning ("ignored info %u", info);

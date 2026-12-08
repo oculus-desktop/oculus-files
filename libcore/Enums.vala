@@ -118,7 +118,8 @@ namespace Files {
         TEXT_URI_LIST,
         XDND_DIRECT_SAVE0,
         NETSCAPE_URL,
-        BOOKMARK_ROW
+        BOOKMARK_ROW,
+        PORTAL_FILE_TRANSFER
     }
 
     public enum SortBy {

@@ -20,6 +20,9 @@
 ***/
 
 namespace Files {
+    [CCode (cname = "O_PATH", cheader_filename = "fcntl.h")]
+    private extern const int OPEN_PATH;
+
     public class DndHandler : GLib.Object {
         Gdk.DragAction chosen = Gdk.DragAction.DEFAULT;
 
@@ -333,6 +336,81 @@ namespace Files {
                                  8,
                                  sb.data);
 
+        }
+
+        // What GTK 4 and other sandbox-aware apps look for to receive files they may not otherwise read.
+        public const string PORTAL_FILE_TRANSFER_TARGET = "application/vnd.portal.filetransfer";
+
+        // Used when TargetType is PORTAL_FILE_TRANSFER: hands the files to the document portal and passes on
+        // the key that lets the destination collect them. A sandboxed destination is granted access to
+        // exactly these files; any other gets their ordinary paths.
+        public static void set_selection_data_as_portal_transfer (
+            Gtk.SelectionData selection_data,
+            GLib.List<Files.File> file_list
+        ) {
+            try {
+                var key = start_portal_transfer (file_list);
+                // Including the terminating NUL, as GTK sends it.
+                unowned var bytes = (uint8[]) key.data;
+                bytes.length = key.length + 1;
+                selection_data.@set (selection_data.get_target (), 8, bytes);
+            } catch (GLib.Error e) {
+                warning ("Unable to offer files through the document portal: %s", e.message);
+            }
+        }
+
+        private static string start_portal_transfer (GLib.List<Files.File> file_list) throws GLib.Error {
+            const string NAME = "org.freedesktop.portal.Documents";
+            const string PATH = "/org/freedesktop/portal/documents";
+            const string IFACE = "org.freedesktop.portal.FileTransfer";
+            const int BATCH = 16; // The most the portal takes in one message
+
+            var bus = Bus.get_sync (BusType.SESSION);
+
+            var options = new VariantBuilder (VariantType.VARDICT);
+            options.add ("{sv}", "writable", new Variant.boolean (true));
+            options.add ("{sv}", "autostop", new Variant.boolean (true));
+            var reply = bus.call_sync (
+                NAME, PATH, IFACE, "StartTransfer", new Variant ("(a{sv})", options),
+                new VariantType ("(s)"), DBusCallFlags.NONE, -1
+            );
+            string key;
+            reply.get ("(s)", out key);
+
+            var fds = new UnixFDList ();
+            var handles = new VariantBuilder (new VariantType ("ah"));
+            int pending = 0;
+            for (unowned var item = file_list; item != null; item = item.next) {
+                var location = item.data.is_recent_uri_scheme ()
+                    ? GLib.File.new_for_uri (item.data.get_display_target_uri ())
+                    : item.data.get_target_location ();
+                var path = location.get_path ();
+                if (path == null) {
+                    throw new IOError.NOT_SUPPORTED ("%s has no local path", location.get_uri ());
+                }
+
+                int fd = Posix.open (path, OPEN_PATH | Posix.O_CLOEXEC);
+                if (fd < 0) {
+                    throw new IOError.FAILED ("Cannot open %s: %s", path, Posix.strerror (Posix.errno));
+                }
+                int index = fds.append (fd); // Keeps its own duplicate
+                Posix.close (fd);
+                handles.add ("h", index);
+                pending++;
+
+                if (pending == BATCH || item.next == null) {
+                    var no_options = new VariantBuilder (VariantType.VARDICT);
+                    bus.call_with_unix_fd_list_sync (
+                        NAME, PATH, IFACE, "AddFiles", new Variant ("(saha{sv})", key, handles, no_options),
+                        null, DBusCallFlags.NONE, -1, fds
+                    );
+                    fds = new UnixFDList ();
+                    handles = new VariantBuilder (new VariantType ("ah"));
+                    pending = 0;
+                }
+            }
+
+            return key;
         }
 
         // Used when TargetType is STRING
