@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: marlin\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 20:57+0000\n"
+"POT-Creation-Date: 2026-12-07 23:53-0500\n"
 "PO-Revision-Date: 2026-10-20 21:04+0000\n"
 "Last-Translator: Italo Felipe Capasso Ballesteros <italo@gp-mail.com>\n"
 "Language-Team: Spanish <https://l10n.elementaryos.org/projects/files/files/"
@@ -30,7 +30,7 @@ msgstr "Anterior"
 msgid "Next"
 msgstr "Siguiente"
 
-#: filechooser-portal/FileChooserDialog.vala:123 libcore/DndHandler.vala:108
+#: filechooser-portal/FileChooserDialog.vala:126 libcore/DndHandler.vala:111
 #: libcore/View/Dialogs/ConnectServerDialog.vala:206
 #: libcore/View/Dialogs/FileConflictDialog.vala:166
 #: src/Dialogs/BulkRenamer/RenamerDialog.vala:70
@@ -39,17 +39,17 @@ msgstr "Siguiente"
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: filechooser-portal/FileChooserDialog.vala:137
-#: filechooser-portal/FileChooserDialog.vala:143
+#: filechooser-portal/FileChooserDialog.vala:140
+#: filechooser-portal/FileChooserDialog.vala:146
 msgid "Open Files as Read Only"
 msgstr "Abrir archivos en modo de solo lectura"
 
-#: filechooser-portal/FileChooserDialog.vala:137
-#: filechooser-portal/FileChooserDialog.vala:143
+#: filechooser-portal/FileChooserDialog.vala:140
+#: filechooser-portal/FileChooserDialog.vala:146
 msgid "Open File as Read Only"
 msgstr "Abrir archivo en modo de solo lectura"
 
-#: filechooser-portal/FileChooserDialog.vala:380
+#: filechooser-portal/FileChooserDialog.vala:383
 msgid "Enter new filename"
 msgstr "Ingrese un nuevo nombre de archivo"
 
@@ -99,116 +99,116 @@ msgstr "Reemplazar"
 msgid "Server did not respond within time limit"
 msgstr "El servidor respondió dentro del límite de tiempo"
 
-#: libcore/DndHandler.vala:51
+#: libcore/DndHandler.vala:54
 #, c-format
 msgid "Failed to execute \"%s\""
 msgstr "No se pudo ejecutar «%s»"
 
-#: libcore/DndHandler.vala:103
+#: libcore/DndHandler.vala:106
 msgid "Move Here"
 msgstr "Mover aquí"
 
-#: libcore/DndHandler.vala:104
+#: libcore/DndHandler.vala:107
 msgid "Copy Here"
 msgstr "Copiar aquí"
 
-#: libcore/DndHandler.vala:105
+#: libcore/DndHandler.vala:108
 msgid "Link Here"
 msgstr "Crear enlace aquí"
 
-#: libcore/Enums.vala:133 src/View/AbstractDirectoryView.vala:2337
+#: libcore/Enums.vala:134 src/View/AbstractDirectoryView.vala:2342
 msgid "Name"
 msgstr "Nombre"
 
-#: libcore/Enums.vala:136 src/Dialogs/BulkRenamer/RenamerDialog.vala:82
+#: libcore/Enums.vala:137 src/Dialogs/BulkRenamer/RenamerDialog.vala:82
 #: src/Dialogs/BulkRenamer/RenamerDialog.vala:88
 msgid "Creation Date"
 msgstr "Fecha de creación"
 
-#: libcore/Enums.vala:139
+#: libcore/Enums.vala:140
 msgid "Last modification date"
 msgstr "Última modificación"
 
-#: libcore/Enums.vala:142 src/View/AbstractDirectoryView.vala:2342
+#: libcore/Enums.vala:143 src/View/AbstractDirectoryView.vala:2347
 #: src/View/ListView.vala:27
 msgid "Size"
 msgstr "Tamaño"
 
-#: libcore/Enums.vala:165
+#: libcore/Enums.vala:166
 msgid "Number sequence"
 msgstr "Secuencia numérica"
 
-#: libcore/Enums.vala:168 src/Dialogs/BulkRenamer/RenamerModifier.vala:314
+#: libcore/Enums.vala:169 src/Dialogs/BulkRenamer/RenamerModifier.vala:314
 msgid "Text"
 msgstr "Texto"
 
-#: libcore/Enums.vala:171 src/View/AbstractDirectoryView.vala:2352
+#: libcore/Enums.vala:172 src/View/AbstractDirectoryView.vala:2357
 msgid "Date"
 msgstr "Fecha"
 
-#: libcore/Enums.vala:187
+#: libcore/Enums.vala:188
 msgid "Suffix"
 msgstr "Sufijo"
 
-#: libcore/Enums.vala:190
+#: libcore/Enums.vala:191
 msgid "Prefix"
 msgstr "Prefijo"
 
-#: libcore/Enums.vala:200
+#: libcore/Enums.vala:201
 msgid "Text to put at the end"
 msgstr "Texto a poner al final"
 
-#: libcore/Enums.vala:203
+#: libcore/Enums.vala:204
 msgid "Text to put at the start"
 msgstr "Texto a poner al principio"
 
-#: libcore/Enums.vala:222
+#: libcore/Enums.vala:223
 msgid "Default Format - Date only"
 msgstr "Formato predeterminado - Solo fecha"
 
-#: libcore/Enums.vala:224
+#: libcore/Enums.vala:225
 msgid "Default Format - Date and Time"
 msgstr "Formato predeterminado - Fecha y hora"
 
-#: libcore/Enums.vala:226
+#: libcore/Enums.vala:227
 msgid "Locale Format - Date and Time"
 msgstr "Formato regional - Fecha y hora"
 
-#: libcore/Enums.vala:228
+#: libcore/Enums.vala:229
 msgid "ISO 8601 Format - Date only"
 msgstr "Formato ISO 8601 - Solo Fecha"
 
-#: libcore/Enums.vala:230
+#: libcore/Enums.vala:231
 msgid "ISO 8601 Format - Date and Time"
 msgstr "Formato ISO 8601 - Fecha y hora"
 
-#: libcore/Enums.vala:246
+#: libcore/Enums.vala:247
 msgid "Date created"
 msgstr "Fecha de creación"
 
-#: libcore/Enums.vala:248
+#: libcore/Enums.vala:249
 msgid "Date Modified"
 msgstr "Fecha de modificación"
 
-#: libcore/Enums.vala:250
+#: libcore/Enums.vala:251
 msgid "Current Date"
 msgstr "Fecha actual"
 
 #. TRANSLATORS "ISO" is the acronym for "International Standards Organisation"
-#: libcore/Enums.vala:268
+#: libcore/Enums.vala:269
 msgid "ISO"
 msgstr "ISO"
 
-#: libcore/Enums.vala:270
+#: libcore/Enums.vala:271
 msgid "Locale"
 msgstr "Configuración regional"
 
-#: libcore/Enums.vala:272
+#: libcore/Enums.vala:273
 msgid "Informal"
 msgstr "Informal"
 
 #. TRANSLATORS Adjective applied to datetime format
-#: libcore/Enums.vala:275
+#: libcore/Enums.vala:276
 msgid "Compact"
 msgstr "Compacto"
 
@@ -706,55 +706,55 @@ msgstr "Preparando"
 msgid "Files"
 msgstr "Archivos"
 
-#: libcore/Resources.vala:60
+#: libcore/Resources.vala:62
 msgid "AFP"
 msgstr "AFP"
 
-#: libcore/Resources.vala:61
+#: libcore/Resources.vala:63
 msgid "AFC"
 msgstr "AFC"
 
-#: libcore/Resources.vala:62
+#: libcore/Resources.vala:64
 msgid "DAV"
 msgstr "DAV"
 
-#: libcore/Resources.vala:63
+#: libcore/Resources.vala:65
 msgid "DAVS"
 msgstr "DAVS"
 
-#: libcore/Resources.vala:64
+#: libcore/Resources.vala:66
 msgid "FTP"
 msgstr "FTP"
 
-#: libcore/Resources.vala:65 src/View/Sidebar/SidebarWindow.vala:53
+#: libcore/Resources.vala:67 src/View/Sidebar/SidebarWindow.vala:53
 msgid "Network"
 msgstr "Red"
 
-#: libcore/Resources.vala:66
+#: libcore/Resources.vala:68
 msgid "SFTP"
 msgstr "SFTP"
 
-#: libcore/Resources.vala:67
+#: libcore/Resources.vala:69
 msgid "SMB"
 msgstr "SMB"
 
-#: libcore/Resources.vala:68 src/View/Sidebar/BookmarkListBox.vala:160
+#: libcore/Resources.vala:70 src/View/Sidebar/BookmarkListBox.vala:160
 msgid "Trash"
 msgstr "Papelera"
 
-#: libcore/Resources.vala:69
+#: libcore/Resources.vala:71
 msgid "Recent"
 msgstr "Recientes"
 
-#: libcore/Resources.vala:70
+#: libcore/Resources.vala:72
 msgid "MTP"
 msgstr "MTP"
 
-#: libcore/Resources.vala:71
+#: libcore/Resources.vala:73
 msgid "GPHOTO2"
 msgstr "GPHOTO2"
 
-#: libcore/Resources.vala:72 src/Dialogs/VolumePropertiesWindow.vala:41
+#: libcore/Resources.vala:74 src/Dialogs/VolumePropertiesWindow.vala:41
 #: src/View/Sidebar/DeviceListBox.vala:127
 msgid "File System"
 msgstr "Sistema de archivos"
@@ -1629,7 +1629,7 @@ msgstr "Mostrar la versión del programa"
 msgid "Open one or more URIs, each in their own tab"
 msgstr "Abrir uno o más URI, cada uno en su propia pestaña"
 
-#: src/Application.vala:72 src/View/AbstractDirectoryView.vala:1926
+#: src/Application.vala:72 src/View/AbstractDirectoryView.vala:1931
 msgid "New Window"
 msgstr "Ventana nueva"
 
@@ -1651,7 +1651,8 @@ msgstr ""
 "Error: No es posible ejecutar Archivos como administrador utilizando sudo."
 
 #: src/Application.vala:90
-msgid "Please use the command: io.elementary.files-pkexec [folder]"
+#, fuzzy
+msgid "Please use the command: com.oculusdesktop.files-pkexec [folder]"
 msgstr "Utilice el comando: io.elementary.files-pkexec [carpeta]"
 
 #: src/Application.vala:107
@@ -1828,7 +1829,7 @@ msgid "Set as default"
 msgstr "Establecer como predeterminado"
 
 #: src/Dialogs/PropertiesWindow.vala:116
-#: src/View/AbstractDirectoryView.vala:2035
+#: src/View/AbstractDirectoryView.vala:2040
 #: src/View/Sidebar/AbstractMountableRow.vala:277
 msgid "Properties"
 msgstr "Propiedades"
@@ -1900,7 +1901,7 @@ msgid "Original Location:"
 msgstr "Ubicación original:"
 
 #: src/Dialogs/PropertiesWindow.vala:664
-#: src/View/AbstractDirectoryView.vala:2005
+#: src/View/AbstractDirectoryView.vala:2010
 msgid "Other Application…"
 msgstr "Otra aplicación…"
 
@@ -1996,31 +1997,31 @@ msgstr "Grupo"
 msgid "Everyone"
 msgstr "Todos"
 
-#: src/View/AbstractDirectoryView.vala:313
+#: src/View/AbstractDirectoryView.vala:315
 msgid "This folder only contains hidden files"
 msgstr "Esta carpeta solamente contiene archivos ocultos"
 
-#: src/View/AbstractDirectoryView.vala:320
-#: src/View/AbstractDirectoryView.vala:326
+#: src/View/AbstractDirectoryView.vala:322
+#: src/View/AbstractDirectoryView.vala:328
 msgid "Show"
 msgstr "Mostrar"
 
-#: src/View/AbstractDirectoryView.vala:326
+#: src/View/AbstractDirectoryView.vala:328
 msgid "Hide"
 msgstr "Ocultar"
 
-#: src/View/AbstractDirectoryView.vala:877
-#: src/View/AbstractDirectoryView.vala:1203
+#: src/View/AbstractDirectoryView.vala:879
+#: src/View/AbstractDirectoryView.vala:1205
 msgid "Cannot execute this file"
 msgstr "No se puede ejecutar este archivo"
 
 #. TRANSLATORS: '%s' is a quoted placehorder for the name of a file. It can be moved but not omitted
-#: src/View/AbstractDirectoryView.vala:887
+#: src/View/AbstractDirectoryView.vala:889
 #, c-format
 msgid "“%s” must be moved from Trash before opening"
 msgstr "Debe sacar «%s» de la papelera antes de abrirlo"
 
-#: src/View/AbstractDirectoryView.vala:888
+#: src/View/AbstractDirectoryView.vala:890
 msgid ""
 "Files inside Trash cannot be opened. To open this file, it must be moved "
 "elsewhere."
@@ -2028,179 +2029,179 @@ msgstr ""
 "No se pueden abrir los archivos en la papelera. Para abrir este archivo, "
 "trasládelo a otro sitio."
 
-#: src/View/AbstractDirectoryView.vala:903
+#: src/View/AbstractDirectoryView.vala:905
 msgid "Cannot open this file"
 msgstr "No se puede abrir este archivo"
 
-#: src/View/AbstractDirectoryView.vala:916
+#: src/View/AbstractDirectoryView.vala:918
 msgid "Cannot identify file type to open"
 msgstr "No se puede identificar el tipo de archivo a abrir"
 
-#: src/View/AbstractDirectoryView.vala:1639
+#: src/View/AbstractDirectoryView.vala:1644
 msgid "Cannot drop this file"
 msgstr "No se puede soltar este archivo"
 
-#: src/View/AbstractDirectoryView.vala:1640
+#: src/View/AbstractDirectoryView.vala:1645
 msgid "Invalid file name provided"
 msgstr "Nombre de archivo no válido"
 
-#: src/View/AbstractDirectoryView.vala:1912 src/View/Window.vala:252
+#: src/View/AbstractDirectoryView.vala:1917 src/View/Window.vala:252
 msgid "New Tab"
 msgstr "Pestaña nueva"
 
-#: src/View/AbstractDirectoryView.vala:1949
+#: src/View/AbstractDirectoryView.vala:1954
 msgid "Run"
 msgstr "Ejecutar"
 
-#: src/View/AbstractDirectoryView.vala:1956
+#: src/View/AbstractDirectoryView.vala:1961
 #, c-format
 msgid "Open in %s"
 msgstr "Abrir en %s"
 
-#: src/View/AbstractDirectoryView.vala:2015
+#: src/View/AbstractDirectoryView.vala:2020
 msgid "Open in"
 msgstr "Abrir en"
 
-#: src/View/AbstractDirectoryView.vala:2017
+#: src/View/AbstractDirectoryView.vala:2022
 #: src/View/Widgets/BreadcrumbsEntry.vala:446
 msgid "Open with"
 msgstr "Abrir con"
 
-#: src/View/AbstractDirectoryView.vala:2028
+#: src/View/AbstractDirectoryView.vala:2033
 msgid "Add to Bookmarks"
 msgstr "Añadir a Marcadores"
 
-#: src/View/AbstractDirectoryView.vala:2048
+#: src/View/AbstractDirectoryView.vala:2053
 msgid "Select All"
 msgstr "Seleccionar todo"
 
-#: src/View/AbstractDirectoryView.vala:2057
+#: src/View/AbstractDirectoryView.vala:2062
 msgid "Invert Selection"
 msgstr "Invertir selección"
 
-#: src/View/AbstractDirectoryView.vala:2066
+#: src/View/AbstractDirectoryView.vala:2071
 msgid "Deselect All"
 msgstr "Anular la selección"
 
-#: src/View/AbstractDirectoryView.vala:2077
+#: src/View/AbstractDirectoryView.vala:2082
 msgid "Cut"
 msgstr "Cortar"
 
 #. TRANSLATORS Verb to indicate action of menuitem will be to duplicate a file.
-#: src/View/AbstractDirectoryView.vala:2085
+#: src/View/AbstractDirectoryView.vala:2090
 msgid "Copy"
 msgstr "Copiar"
 
-#: src/View/AbstractDirectoryView.vala:2092
+#: src/View/AbstractDirectoryView.vala:2097
 msgid "Move to Trash"
 msgstr "Mover a la papelera"
 
-#: src/View/AbstractDirectoryView.vala:2097
+#: src/View/AbstractDirectoryView.vala:2102
 msgid "Delete Permanently"
 msgstr "Eliminar permanentemente"
 
-#: src/View/AbstractDirectoryView.vala:2104
+#: src/View/AbstractDirectoryView.vala:2109
 msgid "Restore from Trash"
 msgstr "Restaurar desde la papelera"
 
-#: src/View/AbstractDirectoryView.vala:2127
+#: src/View/AbstractDirectoryView.vala:2132
 msgid "Open Parent Folder"
 msgstr "Abrir la carpeta contenedora"
 
-#: src/View/AbstractDirectoryView.vala:2130
+#: src/View/AbstractDirectoryView.vala:2135
 msgid "Remove from History"
 msgstr "Quitar del historial"
 
-#: src/View/AbstractDirectoryView.vala:2156
+#: src/View/AbstractDirectoryView.vala:2161
 msgid "Rename…"
 msgstr "Cambiar nombre…"
 
-#: src/View/AbstractDirectoryView.vala:2163
+#: src/View/AbstractDirectoryView.vala:2168
 msgid "Copy as Link"
 msgstr "Copiar como enlace"
 
-#: src/View/AbstractDirectoryView.vala:2186
-#: src/View/AbstractDirectoryView.vala:2268
+#: src/View/AbstractDirectoryView.vala:2191
+#: src/View/AbstractDirectoryView.vala:2273
 msgid "Paste Link into Folder"
 msgstr "Pegar enlace en la carpeta"
 
-#: src/View/AbstractDirectoryView.vala:2191
-#: src/View/AbstractDirectoryView.vala:2245
+#: src/View/AbstractDirectoryView.vala:2196
+#: src/View/AbstractDirectoryView.vala:2250
 msgid "Paste into Folder"
 msgstr "Pegar en la carpeta"
 
-#: src/View/AbstractDirectoryView.vala:2201
-#: src/View/AbstractDirectoryView.vala:2273
+#: src/View/AbstractDirectoryView.vala:2206
+#: src/View/AbstractDirectoryView.vala:2278
 msgid "Paste"
 msgstr "Pegar"
 
-#: src/View/AbstractDirectoryView.vala:2314
+#: src/View/AbstractDirectoryView.vala:2319
 msgid "Set as Wallpaper"
 msgstr "Establecer como fondo de escritorio"
 
-#: src/View/AbstractDirectoryView.vala:2347 src/View/ListView.vala:28
+#: src/View/AbstractDirectoryView.vala:2352 src/View/ListView.vala:28
 msgid "Type"
 msgstr "Tipo"
 
-#: src/View/AbstractDirectoryView.vala:2357
+#: src/View/AbstractDirectoryView.vala:2362
 msgid "Reversed Order"
 msgstr "Orden inverso"
 
-#: src/View/AbstractDirectoryView.vala:2362
+#: src/View/AbstractDirectoryView.vala:2367
 msgid "Folders Before Files"
 msgstr "Carpetas antes de archivos"
 
-#: src/View/AbstractDirectoryView.vala:2382
+#: src/View/AbstractDirectoryView.vala:2387
 msgid "Sort by"
 msgstr "Ordenar por"
 
-#: src/View/AbstractDirectoryView.vala:2391
+#: src/View/AbstractDirectoryView.vala:2396
 msgid "Folder"
 msgstr "Carpeta"
 
-#: src/View/AbstractDirectoryView.vala:2397
+#: src/View/AbstractDirectoryView.vala:2402
 msgid "Empty File"
 msgstr "Archivo vacío"
 
-#: src/View/AbstractDirectoryView.vala:2411
+#: src/View/AbstractDirectoryView.vala:2416
 msgid "Template"
 msgstr "Plantilla"
 
-#: src/View/AbstractDirectoryView.vala:2413
+#: src/View/AbstractDirectoryView.vala:2418
 msgid "…too many templates"
 msgstr "…demasiadas plantillas"
 
-#: src/View/AbstractDirectoryView.vala:2419
+#: src/View/AbstractDirectoryView.vala:2424
 msgid "New"
 msgstr "Nuevo"
 
-#: src/View/AbstractDirectoryView.vala:2713
+#: src/View/AbstractDirectoryView.vala:2718
 #, c-format
 msgid "Untitled %s"
 msgstr "%s sin título"
 
-#: src/View/AbstractDirectoryView.vala:3002
-#: src/View/AbstractDirectoryView.vala:3208
+#: src/View/AbstractDirectoryView.vala:3007
+#: src/View/AbstractDirectoryView.vala:3213
 msgid "Cannot remove files from here"
 msgstr "No se pueden eliminar archivos desde aquí"
 
-#: src/View/AbstractDirectoryView.vala:3003
-#: src/View/AbstractDirectoryView.vala:3181
-#: src/View/AbstractDirectoryView.vala:3192
-#: src/View/AbstractDirectoryView.vala:3209
+#: src/View/AbstractDirectoryView.vala:3008
+#: src/View/AbstractDirectoryView.vala:3186
+#: src/View/AbstractDirectoryView.vala:3197
+#: src/View/AbstractDirectoryView.vala:3214
 msgid "You do not have permission to change this location"
 msgstr "No tiene permisos para cambiar esta ubicación"
 
-#: src/View/AbstractDirectoryView.vala:3149
+#: src/View/AbstractDirectoryView.vala:3154
 msgid "Cannot copy files that are in the trash"
 msgstr "No se pueden copiar archivos que estén en la papelera"
 
-#: src/View/AbstractDirectoryView.vala:3150
+#: src/View/AbstractDirectoryView.vala:3155
 msgid "Cutting the selection instead"
 msgstr "Se cortó la selección en su lugar"
 
-#: src/View/AbstractDirectoryView.vala:3180
-#: src/View/AbstractDirectoryView.vala:3191
+#: src/View/AbstractDirectoryView.vala:3185
+#: src/View/AbstractDirectoryView.vala:3196
 msgid "Cannot paste files here"
 msgstr "No se pueden pegar archivos aquí"
 
@@ -2453,11 +2454,21 @@ msgstr "Sin formato o sin medio"
 msgid "Safely Remove"
 msgstr "Quitar con seguridad"
 
-#: src/View/Sidebar/NetworkListBox.vala:126
+#: src/View/Sidebar/NetworkListBox.vala:97
+#, c-format
+msgid "%s (Tailscale)"
+msgstr ""
+
+#: src/View/Sidebar/NetworkListBox.vala:106
+#, c-format
+msgid "Browse the files of %s over Tailscale SSH"
+msgstr ""
+
+#: src/View/Sidebar/NetworkListBox.vala:186
 msgid "Entire Network"
 msgstr "Toda la red"
 
-#: src/View/Sidebar/NetworkListBox.vala:136
+#: src/View/Sidebar/NetworkListBox.vala:196
 msgid "Browse the contents of the network"
 msgstr "Examinar los contenidos de la red"
 
