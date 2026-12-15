@@ -303,10 +303,39 @@ public class Files.MimeActions {
         launch_with_app (files_to_open, app, Files.get_active_window ());
      }
 
+    /* Not every app adds what it is started with to the recent list, which is also how the activity log learns of a
+     * file, so it is added here in that app's name. With history off, GTK drops it. */
+    private static void add_to_recent (GLib.List<GLib.File> files, AppInfo app) {
+        var id = app.get_id ();
+        if (id == null) {
+            return;
+        }
+
+        if (id.has_suffix (".desktop")) {
+            id = id.substring (0, id.length - ".desktop".length);
+        }
+
+        foreach (var file in files) {
+            if (file.query_file_type (FileQueryInfoFlags.NONE) == FileType.DIRECTORY) {
+                continue;
+            }
+
+            // The name GTK uses when the app adds the file itself, so the two are one entry
+            var data = Gtk.RecentData () {
+                mime_type = ContentType.get_mime_type (ContentType.guess (file.get_basename (), null, null))
+                            ?? "application/octet-stream",
+                app_name = app.get_name (),
+                app_exec = id + " %u"
+            };
+            Gtk.RecentManager.get_default ().add_full (file.get_uri (), data);
+        }
+    }
+
     private static void launch_with_app (GLib.List<GLib.File> files_to_open, AppInfo app, Gtk.Window? win) {
         if (app.supports_files ()) {
             try {
                 app.launch (files_to_open, null);
+                add_to_recent (files_to_open, app);
             } catch (GLib.Error e) {
                 PF.Dialogs.show_error_dialog (_("Failed to open files"), e.message, win);
             }
@@ -317,6 +346,7 @@ public class Files.MimeActions {
             }
             try {
                 app.launch_uris (uris, null);
+                add_to_recent (files_to_open, app);
             } catch (GLib.Error e) {
                 PF.Dialogs.show_error_dialog (_("Could not open URIs"), e.message, win);
             }

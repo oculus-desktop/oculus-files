@@ -430,7 +430,7 @@ namespace Files.View {
                 content = view.get_main_widget ();
                 var directory = dir.file;
 
-                /* Only record valid folders (will also log Zeitgeist event) */
+                /* Only record valid folders (will also record it in the activity log) */
                 browser.record_uri (directory.uri); /* will ignore null changes i.e reloading*/
 
                 /* Notify plugins */

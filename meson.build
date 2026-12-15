@@ -72,11 +72,6 @@ posix_dep = vala.find_library('posix')
 linux_dep = vala.find_library('linux')
 math_dep = cc.find_library('m')
 
-zeitgeist_dep = dependency('zeitgeist-2.0', required: get_option('with-zeitgeist'))
-if (zeitgeist_dep.found())
-    add_project_arguments('--define=HAVE_ZEITGEIST', language: 'vala')
-endif
-
 add_project_arguments(
     ['--vapidir', join_paths(meson.current_source_dir(), 'vapi')],
     language: 'vala'

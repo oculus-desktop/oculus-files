@@ -13,8 +13,7 @@ pantheon_files_core_deps = [
     math_dep,
     pango_dep,
     sqlite3_dep,
-    libcanberra_dep,
-    zeitgeist_dep
+    libcanberra_dep
 ]
 
 pantheon_files_core_vala_files = files(
@@ -41,7 +40,7 @@ pantheon_files_core_vala_files = files(
     'TrashMonitor.vala',
     'UserUtils.vala',
     'UndoManager.vala',
-    'ZeitgeistManager.vala',
+    'ActivityLog.vala',
 
     'FileOperations/CommonJob.vala',
     'FileOperations/CopyMoveJob.vala',

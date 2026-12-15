@@ -53,7 +53,7 @@ public class Files.FileChooserPortal : Object {
      * @param handle
      *    Object path where the request should be exported
      * @param app_id
-     *    Application originating the call (not used)
+     *    Application originating the call
      * @param parent_window
      *    Transient parent handle, in format "type:handle". if type is "x11",
      *    handle should be a XID in hexadecimal format, if type is "wayland",
@@ -167,6 +167,10 @@ public class Files.FileChooserPortal : Object {
         dialogs.remove (parent_window);
         dialog.destroy ();
 
+        if (_response == 0 && "uris" in _results) {
+            add_to_recent (app_id, _results["uris"].get_strv ());
+        }
+
         response = _response;
         results = _results;
     }
@@ -186,7 +190,7 @@ public class Files.FileChooserPortal : Object {
      * @param handle
      *     Object path where the request should be exported
      * @param app_id
-     *     Application originating the call (not used)
+     *     Application originating the call
      * @param parent_window
      *     Transient parent handle, in format "type:handle". if type is "x11",
      *     handle should be a XID in hexadecimal format, if type is "wayland",
@@ -327,6 +331,10 @@ public class Files.FileChooserPortal : Object {
         dialogs.remove (parent_window);
         dialog.destroy ();
 
+        if (_response == 0 && "uris" in _results) {
+            add_to_recent (app_id, _results["uris"].get_strv ());
+        }
+
         response = _response;
         results = _results;
     }
@@ -444,6 +452,30 @@ public class Files.FileChooserPortal : Object {
 
         response = _response;
         results = _results;
+    }
+
+    /* GTK only remembers a file for the program that opens it, and a sandboxed app given one by this dialog can't
+     * add to the account's list. It is added here in that app's name, which is also how the activity log learns of it.
+     * With history off, GTK drops it. */
+    private void add_to_recent (string app_id, string[] uris) {
+        if (app_id == "") {
+            return;
+        }
+
+        foreach (unowned string uri in uris) {
+            var file = GLib.File.new_for_uri (uri);
+            if (file.query_file_type (FileQueryInfoFlags.NONE) == FileType.DIRECTORY) {
+                continue;
+            }
+
+            var data = Gtk.RecentData () {
+                mime_type = ContentType.get_mime_type (ContentType.guess (file.get_basename (), null, null))
+                            ?? "application/octet-stream",
+                app_name = app_id,
+                app_exec = app_id + " %u"
+            };
+            Gtk.RecentManager.get_default ().add_full (uri, data);
+        }
     }
 
     private Gtk.Dialog create_overwrite_dialog (Gtk.Window parent, GLib.File file) {
