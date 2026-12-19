@@ -21,9 +21,27 @@
     with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***/
 
+/* Contractor's entries with their submenu, which Granite's proxy does not carry */
+public struct Files.Plugins.ContractEntry {
+    string id;
+    string name;
+    string description;
+    string icon;
+    string submenu;
+}
+
+[DBus (name = "io.elementary.Contractor")]
+private interface Files.Plugins.ContractorService : Object {
+    public abstract ContractEntry[] get_contract_entries_by_mimelist_and_file_size (
+        string[] mime_types, int64 file_size
+    ) throws GLib.Error;
+    public abstract void execute_with_uri_list (string id, string[] uris) throws GLib.Error;
+}
+
 public class Files.Plugins.Contractor : Files.Plugins.Base {
     private Gtk.Menu menu;
     private Files.File current_directory = null;
+    private ContractorService? service = null;
 
     public Contractor () {
     }
@@ -32,68 +50,102 @@ public class Files.Plugins.Contractor : Files.Plugins.Base {
         menu = widget as Gtk.Menu;
 
         GLib.File[] files = null;
-        Gee.List<Granite.Services.Contract> contracts = null;
+        string[] mimetypes = {};
 
-        try {
-            if (gof_files == null) {
-                if (current_directory == null) {
-                    return;
-                }
-
-                files = new GLib.File[0];
-                files += current_directory.location;
-
-                string? mimetype = current_directory.content_type;
-
-                if (mimetype == null) {
-                    return;
-                }
-
-                contracts = Granite.Services.ContractorProxy.get_contracts_by_mime (mimetype);
-            } else {
-                files = get_file_array (gof_files);
-                var mimetypes = get_mimetypes (gof_files);
-                if (mimetypes.length > 0) {
-                    contracts = Granite.Services.ContractorProxy.get_contracts_by_mimelist (mimetypes);
-                }
-            }
-
-            assert (files != null);
-
-            if (contracts == null) {
+        if (gof_files == null) {
+            if (current_directory == null || current_directory.content_type == null) {
                 return;
             }
 
-            var separator_item = new Gtk.SeparatorMenuItem ();
-            add_menuitem (menu, separator_item);
+            files = new GLib.File[0];
+            files += current_directory.location;
+            mimetypes += current_directory.content_type;
+        } else {
+            files = get_file_array (gof_files);
+            mimetypes = get_mimetypes (gof_files);
+        }
 
-            var action_group = new SimpleActionGroup ();
+        if (mimetypes.length == 0) {
+            return;
+        }
 
-            menu.insert_action_group ("contractor", action_group);
-
-            for (int i = 0; i < contracts.size; i++) {
-                var contract = contracts.get (i);
-
-                var action = new SimpleAction ("contract-%i".printf (i), null);
-                action.activate.connect (() => {
-                    try {
-                        contract.execute_with_files (files);
-                    } catch (Error err) {
-                        warning (err.message);
-                    }
-                });
-
-                action_group.add_action (action);
-
-                var menu_item = new Gtk.MenuItem.with_label (contract.get_display_name ()) {
-                    action_name = "contractor.contract-%i".printf (i)
-                };
-
-                add_menuitem (menu, menu_item);
+        ContractEntry[] contracts;
+        try {
+            if (service == null) {
+                service = Bus.get_proxy_sync (BusType.SESSION, "io.elementary.Contractor", "/io/elementary/contractor");
             }
+
+            contracts = service.get_contract_entries_by_mimelist_and_file_size (mimetypes, -1);
         } catch (Error e) {
             warning (e.message);
+            return;
         }
+
+        if (contracts.length == 0) {
+            return;
+        }
+
+        var uris = new string[0];
+        foreach (unowned var file in files) {
+            uris += file.get_uri ();
+        }
+
+        add_menuitem (menu, new Gtk.SeparatorMenuItem ());
+
+        var action_group = new SimpleActionGroup ();
+        menu.insert_action_group ("contractor", action_group);
+
+        var submenus = new HashTable<string, Gtk.Menu> (str_hash, str_equal);
+
+        for (int i = 0; i < contracts.length; i++) {
+            var id = contracts[i].id;
+            var action = new SimpleAction ("contract-%i".printf (i), null);
+            action.activate.connect (() => {
+                try {
+                    service.execute_with_uri_list (id, uris);
+                } catch (Error err) {
+                    warning (err.message);
+                }
+            });
+
+            action_group.add_action (action);
+
+            var menu_item = new Gtk.MenuItem.with_label (contracts[i].name) {
+                action_name = "contractor.contract-%i".printf (i)
+            };
+
+            if (contracts[i].submenu == "") {
+                add_menuitem (menu, menu_item);
+            } else {
+                var submenu = get_submenu (submenus, contracts[i].submenu);
+                submenu.append (menu_item);
+                menu_item.show ();
+            }
+        }
+    }
+
+    /* The menu for a "Parent/Child" path, made where its first entry is listed */
+    private Gtk.Menu get_submenu (HashTable<string, Gtk.Menu> submenus, string path) {
+        var existing = submenus[path];
+        if (existing != null) {
+            return existing;
+        }
+
+        var slash = path.last_index_of_char ('/');
+        var submenu = new Gtk.Menu ();
+        var item = new Gtk.MenuItem.with_label (path.substring (slash + 1)) {
+            submenu = submenu
+        };
+
+        if (slash > 0) {
+            get_submenu (submenus, path.substring (0, slash)).append (item);
+            item.show ();
+        } else {
+            add_menuitem (menu, item);
+        }
+
+        submenus[path] = submenu;
+        return submenu;
     }
 
     public override void directory_loaded (Gtk.ApplicationWindow window, Files.AbstractSlot view, Files.File directory) {
