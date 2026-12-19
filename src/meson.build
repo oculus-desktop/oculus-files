@@ -26,6 +26,7 @@ pantheon_files_exec = executable (
     'Dialogs/BulkRenamer/RenamerDialog.vala',
     'Dialogs/BulkRenamer/RenamerListRow.vala',
 
+    'Utils/DefaultTerminal.vala',
     'Utils/MimeActions.vala',
     'Utils/Permissions.vala',
     'Utils/AppUtils.vala',

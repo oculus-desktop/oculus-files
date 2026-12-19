@@ -332,6 +332,23 @@ public class Files.MimeActions {
     }
 
     private static void launch_with_app (GLib.List<GLib.File> files_to_open, AppInfo app, Gtk.Window? win) {
+        // "Open in Terminal" means the default terminal, not the one whose desktop entry provides the menu item
+        if (app.get_id () == Files.OPEN_IN_TERMINAL_DESKTOP_ID) {
+            var context = Gdk.Display.get_default ().get_app_launch_context ();
+            var folders = files_to_open.copy_deep ((file) => file.dup ());
+            var startup_id = context.get_startup_notify_id (app, folders) ?? "";
+            Files.DefaultTerminal.open.begin (folders, startup_id, (obj, res) => {
+                if (!Files.DefaultTerminal.open.end (res)) {
+                    launch_with_app_info (folders, app, win);
+                }
+            });
+            return;
+        }
+
+        launch_with_app_info (files_to_open, app, win);
+    }
+
+    private static void launch_with_app_info (GLib.List<GLib.File> files_to_open, AppInfo app, Gtk.Window? win) {
         if (app.supports_files ()) {
             try {
                 app.launch (files_to_open, null);

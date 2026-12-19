@@ -39,6 +39,11 @@ endif
 #
 min_glib_version = '2.64.6'
 
+# XDG Intents ("Open in Terminal" uses the default terminal) are new in GLib 2.91
+if dependency('glib-2.0').version().version_compare('<2.91')
+    error('GLib 2.91 or newer is required')
+endif
+
 glib_dep = dependency('glib-2.0', version: '>='+min_glib_version)
 gobject_dep = dependency('gobject-2.0', version: '>='+min_glib_version)
 gio_dep = dependency('gio-2.0', version: '>='+min_glib_version)
@@ -73,7 +78,7 @@ linux_dep = vala.find_library('linux')
 math_dep = cc.find_library('m')
 
 add_project_arguments(
-    ['--vapidir', join_paths(meson.current_source_dir(), 'vapi')],
+    ['--vapidir', join_paths(meson.current_source_dir(), 'vapi'), '--pkg', 'gio-intents'],
     language: 'vala'
 )
 
