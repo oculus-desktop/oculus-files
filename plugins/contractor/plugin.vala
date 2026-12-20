@@ -35,6 +35,10 @@ private interface Files.Plugins.ContractorService : Object {
     public abstract ContractEntry[] get_contract_entries_by_mimelist_and_file_size (
         string[] mime_types, int64 file_size
     ) throws GLib.Error;
+    /* Also leaves out actions that do not apply where the items are (Oculus's Contractor) */
+    public abstract ContractEntry[] get_contract_entries_for_uris (
+        string[] uris, string[] mime_types, int64 file_size
+    ) throws GLib.Error;
     public abstract void execute_with_uri_list (string id, string[] uris) throws GLib.Error;
 }
 
@@ -69,13 +73,23 @@ public class Files.Plugins.Contractor : Files.Plugins.Base {
             return;
         }
 
+        var uris = new string[0];
+        foreach (unowned var file in files) {
+            uris += file.get_uri ();
+        }
+
         ContractEntry[] contracts;
         try {
             if (service == null) {
                 service = Bus.get_proxy_sync (BusType.SESSION, "io.elementary.Contractor", "/io/elementary/contractor");
             }
 
-            contracts = service.get_contract_entries_by_mimelist_and_file_size (mimetypes, -1);
+            try {
+                contracts = service.get_contract_entries_for_uris (uris, mimetypes, -1);
+            } catch (DBusError.UNKNOWN_METHOD e) {
+                // A Contractor still running from before an update
+                contracts = service.get_contract_entries_by_mimelist_and_file_size (mimetypes, -1);
+            }
         } catch (Error e) {
             warning (e.message);
             return;
@@ -83,11 +97,6 @@ public class Files.Plugins.Contractor : Files.Plugins.Base {
 
         if (contracts.length == 0) {
             return;
-        }
-
-        var uris = new string[0];
-        foreach (unowned var file in files) {
-            uris += file.get_uri ();
         }
 
         add_menuitem (menu, new Gtk.SeparatorMenuItem ());
