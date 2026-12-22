@@ -204,13 +204,23 @@
   </schema>
 
   <schema path="/io/elementary/files/file-chooser/" id="io.elementary.files.file-chooser">
+    <key name="view-mode" enum="viewmode">
+      <default>'icon'</default>
+      <summary>View mode of the file chooser</summary>
+      <description>The view last picked in an open or save dialog. Until one is picked, the Files default is used.</description>
+    </key>
+    <key type="i" name="sidebar-width">
+      <default>0</default>
+      <summary>Sidebar width of the file chooser</summary>
+      <description>0 uses the width of the Files sidebar</description>
+    </key>
     <key type="s" name="last-folder-uri">
       <default>''</default>
       <summary>Last folder uri</summary>
       <description>Uri of the last folder shown by the filechooser</description>
     </key>
     <key type="(ii)" name="window-size">
-      <default>(800, 450)</default>
+      <default>(900, 560)</default>
       <summary>Window size</summary>
       <description>Most recent window size (width, height)</description>
     </key>

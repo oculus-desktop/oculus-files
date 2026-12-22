@@ -21,11 +21,7 @@
 *              ammonkey <am.monkeyd@gmail.com>
 */
 
-public class Files.View.Window : Hdy.ApplicationWindow {
-    public signal void loading_uri (string location);
-    public signal void folder_deleted (GLib.File location);
-    public signal void free_space_change ();
-
+public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
     public Files.Application marlin_app { get; construct; }
     public uint window_number { get; construct; }
 

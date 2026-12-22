@@ -44,7 +44,7 @@ namespace Files.View {
             }
         }
 
-        public unowned View.Window? window {
+        public unowned View.ViewHost? window {
             get { return ctab.window; }
         }
 

@@ -48,6 +48,8 @@ namespace Files {
         }
 
         public Files.File? file {set; private get;}
+        /* Draws the names of files (not folders) as unavailable, for choosing a folder */
+        public bool folders_only { get; set; default = false; }
         private int _item_width = -1;
         public int item_width {
             set {
@@ -164,10 +166,20 @@ namespace Files {
                 style_context.add_provider (text_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
             }
 
+            var unavailable = folders_only && file != null && !file.is_folder ();
+            if (unavailable) {
+                cr.push_group ();
+            }
+
             style_context.render_layout (cr,
                                          cell_area.x + text_x_offset,
                                          cell_area.y + text_y_offset,
                                          layout);
+
+            if (unavailable) {
+                cr.pop_group_to_source ();
+                cr.paint_with_alpha (0.4);
+            }
 
             style_context.restore (); /* NOTE: This does not remove added classes */
             style_context.remove_provider (text_css); /* No error if provider not added */

@@ -23,6 +23,14 @@ public static int main (string[] args) {
     Environment.set_application_name (Config.APP_NAME);
     Environment.set_prgname (Config.APP_NAME);
 
+    if ("--portal" in args) {
+        /* The dialogs must not ask the portal for dialogs */
+        Environment.unset_variable ("GTK_USE_PORTAL");
+        /* The desktop portal waits for this process while it starts, so nothing here may wait for it then.
+         * libhandy would ask it for the light or dark preference. */
+        Environment.set_variable ("HDY_DISABLE_PORTAL", "1", true);
+    }
+
     var application = new Files.Application ();
 
     return application.run (args);

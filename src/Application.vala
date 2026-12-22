@@ -43,6 +43,10 @@ public class Files.Application : Gtk.Application {
     public Settings gtk_file_chooser_settings { get; construct; }
 
     bool quitting = false;
+    /* Running as the file chooser portal: no Files windows, only open and save dialogs */
+    private bool portal_mode = false;
+    private bool portal_replace = false;
+    private uint portal_name_id = 0;
 
     static construct {
         /* GSettings parameters */
@@ -72,6 +76,8 @@ public class Files.Application : Gtk.Application {
         add_main_option ("new-window", 'n', NONE, NONE, _("New Window"), null );
         add_main_option ("quit", 'q', NONE, NONE, _("Quit Files"), null );
         add_main_option ("debug", 'd', NONE, NONE, _("Enable debug logging"), null );
+        add_main_option ("portal", '\0', NONE, NONE, _("Serve file open and save dialogs to apps"), null );
+        add_main_option ("replace", 'r', NONE, NONE, _("Replace a running portal"), null );
 
         // GLib.OPTION_REMAINING: Catches the remaining arguments
         add_main_option (GLib.OPTION_REMAINING, '\0', NONE, STRING_ARRAY, "\0", _("[URI…]") );
@@ -91,6 +97,13 @@ public class Files.Application : Gtk.Application {
             );
 
             return Posix.EXIT_FAILURE;
+        }
+
+        if ("portal" in options) {
+            /* A process of its own, so that dialogs neither depend on open Files windows nor close with them */
+            portal_mode = true;
+            portal_replace = "replace" in options;
+            set_flags (ApplicationFlags.NON_UNIQUE);
         }
 
         try {
@@ -139,8 +152,8 @@ public class Files.Application : Gtk.Application {
         this.clipboard = ClipboardManager.get_for_display ();
         this.recent = new Gtk.RecentManager ();
 
-        /* Global static variable "plugins" declared in PluginManager.vala */
-        plugins = new PluginManager (Config.PLUGIN_DIR, (uint)(Posix.getuid ()));
+        /* Global static variable "plugins" declared in PluginManager.vala. Dialogs do without plugins. */
+        plugins = new PluginManager (portal_mode ? "" : Config.PLUGIN_DIR, (uint)(Posix.getuid ()));
 
         /**TODO** move the volume manager here? */
         /**TODO** gio: This should be using the UNMOUNTED feature of GFileMonitor instead */
@@ -157,6 +170,25 @@ public class Files.Application : Gtk.Application {
 
         Gtk.StyleContext.add_provider_for_screen (Gdk.Screen.get_default (), app_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 
+        if (!portal_mode) {
+            follow_color_scheme ();
+
+            var quit_action = new SimpleAction ("quit", null);
+            quit_action.activate.connect (quit);
+            add_action (quit_action);
+
+            set_accels_for_action ("app.quit", { "<Ctrl>Q" });
+        }
+    }
+
+    private bool following_color_scheme = false;
+    /* Asks the desktop portal, so a dialog process only does this once the portal is up, with its first dialog */
+    public void follow_color_scheme () {
+        if (following_color_scheme) {
+            return;
+        }
+
+        following_color_scheme = true;
         var granite_settings = Granite.Settings.get_default ();
         var gtk_settings = Gtk.Settings.get_default ();
 
@@ -166,12 +198,29 @@ public class Files.Application : Gtk.Application {
             gtk_settings.gtk_application_prefer_dark_theme = granite_settings.prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
             Files.EmblemRenderer.clear_cache ();
         });
+    }
 
-        var quit_action = new SimpleAction ("quit", null);
-        quit_action.activate.connect (quit);
-        add_action (quit_action);
+    /* Only reached in portal mode: otherwise HANDLES_COMMAND_LINE calls command_line () instead */
+    public override void activate () {
+        if (!portal_mode || portal_name_id != 0) {
+            return;
+        }
 
-        set_accels_for_action ("app.quit", { "<Ctrl>Q" });
+        hold ();
+        portal_name_id = Bus.own_name (
+            BusType.SESSION,
+            FileChooserPortal.BUS_NAME,
+            BusNameOwnerFlags.ALLOW_REPLACEMENT | (portal_replace ? BusNameOwnerFlags.REPLACE : 0),
+            (connection) => {
+                try {
+                    connection.register_object ("/org/freedesktop/portal/desktop", new FileChooserPortal (connection));
+                } catch (Error e) {
+                    critical ("Unable to register the object: %s", e.message);
+                }
+            },
+            null,
+            () => quit ()
+        );
     }
 
     public unowned ClipboardManager get_clipboard_manager () {
@@ -240,7 +289,9 @@ public class Files.Application : Gtk.Application {
         quitting = true;
         unowned List<Gtk.Window> window_list = this.get_windows ();
         window_list.@foreach ((window) => {
-            ((View.Window)window).quit ();
+            if (window is View.Window) {
+                ((View.Window)window).quit ();
+            }
         });
 
         base.quit ();
@@ -249,14 +300,18 @@ public class Files.Application : Gtk.Application {
     public void folder_deleted (GLib.File file) {
         unowned List<Gtk.Window> window_list = this.get_windows ();
         window_list.@foreach ((window) => {
-            ((View.Window)window).folder_deleted (file);
+            if (window is View.ViewHost) {
+                ((View.ViewHost)window).folder_deleted (file);
+            }
         });
     }
 
     private void mount_removed_callback (VolumeMonitor monitor, Mount mount) {
         /* Notify each window */
         foreach (var window in this.get_windows ()) {
-            ((View.Window)window).mount_removed (mount);
+            if (window is View.ViewHost) {
+                ((View.ViewHost)window).mount_removed (mount);
+            }
         }
     }
 

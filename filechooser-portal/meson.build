@@ -1,25 +1,14 @@
-libexec_dir = join_paths(get_option('prefix'), get_option ('libexecdir'))
-
-executable(
-    'com.oculusdesktop.files.xdg-desktop-portal',
+# Built into the Files executable, see src/meson.build
+filechooser_portal_sources = files(
     'ExternalWindow.vala',
     'FileChooserChoice.vala',
-    'FileChooserDialog.vala',
-    'Main.vala',
-
-    dependencies : [
-        pantheon_files_core_dep,
-        dependency('gdk-x11-3.0'),
-        dependency('gdk-wayland-3.0'),
-        handy_dep,
-        project_config_dep
-    ],
-    install: true,
-    install_dir: libexec_dir,
+    'Main.vala'
 )
 
+bindir = join_paths(get_option('prefix'), get_option('bindir'))
+
 conf_data = configuration_data()
-conf_data.set('libexecdir', libexec_dir)
+conf_data.set('bindir', bindir)
 
 systemd_systemduserunitdir = get_option('systemduserunitdir')
 systemd_dep = dependency('systemd', version: '>= 206', required: false)

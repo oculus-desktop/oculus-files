@@ -34,6 +34,8 @@ namespace Files {
         public int lpad {get; set; default = 0;}
         public Files.File? drop_file {get; set;}
         public bool show_emblems { get; set; default = false; }
+        /* Draws files (not folders) as unavailable, for choosing a folder */
+        public bool folders_only { get; set; default = false; }
         public ZoomLevel zoom_level {
             get {
                 return _zoom_level;
@@ -156,6 +158,11 @@ namespace Files {
                 /* 75% translucent for hidden files */
                 pb = PF.PixbufUtils.lucent (pixbuf, 75);
                 pb = PF.PixbufUtils.darken (pb, 150, 200);
+            }
+
+            if (folders_only && !file.is_folder ()) {
+                /* Files cannot be chosen when a folder is wanted */
+                pb = PF.PixbufUtils.lucent (file.is_hidden ? pb : pixbuf, 40);
             }
 
             var style_context = widget.get_parent ().get_style_context ();

@@ -43,7 +43,7 @@ public class Files.IconView : Files.AbstractDirectoryView {
 
     protected override Gtk.Widget? create_view () {
         tree = new Gtk.IconView.with_model (model) {
-            selection_mode = MULTIPLE,
+            selection_mode = chooser == null || chooser.multiple ? Gtk.SelectionMode.MULTIPLE : Gtk.SelectionMode.SINGLE,
             columns = -1,
         };
 

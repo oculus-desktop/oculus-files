@@ -1,4 +1,4 @@
-filechooser-portal/FileChooserDialog.vala
+src/View/ChooserWindow.vala
 filechooser-portal/Main.vala
 
 libcore/AbstractSlot.vala

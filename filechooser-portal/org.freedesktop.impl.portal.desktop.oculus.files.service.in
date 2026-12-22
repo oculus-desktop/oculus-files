@@ -1,4 +1,4 @@
 [D-BUS Service]
 Name=org.freedesktop.impl.portal.desktop.oculus.files
-Exec=@libexecdir@/com.oculusdesktop.files.xdg-desktop-portal
+Exec=@bindir@/com.oculusdesktop.files --portal
 SystemdService=com.oculusdesktop.files.xdg-desktop-portal.service

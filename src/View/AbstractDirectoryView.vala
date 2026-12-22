@@ -218,6 +218,7 @@ namespace Files {
         private Gtk.TreePath? hover_path = null;
 
         public bool renaming {get; protected set; default = false;}
+        private uint chooser_selection_idle_id = 0;
 
         private bool _is_frozen = false;
         public bool is_frozen {
@@ -272,9 +273,15 @@ namespace Files {
         protected Files.ListModel model;
         protected Files.IconRenderer icon_renderer;
         protected unowned View.Slot slot; // Must be unowned else cyclic reference stops destruction
-        protected unowned View.Window? window {
+        protected unowned View.ViewHost? window {
             get {
                 return slot.ctab.window;
+            }
+        }
+        /* Null unless this view is part of a file chooser */
+        protected unowned Files.ChooserOptions? chooser {
+            get {
+                return slot.ctab.chooser;
             }
         }
         protected static DndHandler dnd_handler = new DndHandler ();
@@ -369,6 +376,10 @@ namespace Files {
             });
 
             model = new Files.ListModel ();
+            if (chooser != null) {
+                var options = chooser;
+                model.set_visible_func ((file) => { return options.is_listed (file); });
+            }
 
              /* Currently, "single-click rename" is disabled, matching existing UI
               * Currently, "right margin unselects all" is disabled, matching existing UI
@@ -377,6 +388,8 @@ namespace Files {
             set_up__menu_actions ();
             set_up_directory_view ();
             view = create_view ();
+            icon_renderer.folders_only = chooser != null && chooser.directories;
+            name_renderer.folders_only = icon_renderer.folders_only;
 
             if (view != null) {
                 scrolled_window.child = view;
@@ -658,6 +671,17 @@ namespace Files {
 
             unowned Gdk.Screen screen = get_screen ();
 
+            if (chooser != null) {
+                unowned var file = selection.data;
+                if (selection.first ().next == null && (file.is_folder () || file.is_root_network_folder ())) {
+                    load_location (file.get_target_location ());
+                } else {
+                    chooser.activated ();
+                }
+
+                return;
+            }
+
             if (selection.first ().next == null) { // Only one selected
                 activate_file (selection.data, screen, flag, true);
                 return;
@@ -895,6 +919,11 @@ namespace Files {
 
         /* Open all files through this */
         private void open_file (Files.File file, Gdk.Screen? screen, GLib.AppInfo? app_info) {
+            if (chooser != null) {
+                chooser.activated ();
+                return;
+            }
+
             if (can_open_file (file, true)) {
                 MimeActions.open_glib_file_request.begin (file.location, this, app_info);
             }
@@ -1033,6 +1062,12 @@ namespace Files {
                     }
                 }
             );
+        }
+
+        public void new_folder () {
+            if (is_writable && !is_frozen) {
+                new_empty_folder ();
+            }
         }
 
         private void new_empty_folder () {
@@ -1913,7 +1948,7 @@ namespace Files {
 
             var open_submenu = new Menu ();
 
-            if (common_actions.get_action_enabled ("open-in")) {
+            if (chooser == null && common_actions.get_action_enabled ("open-in")) {
                 var new_tab_menuitem = new MenuItem (_("New Tab"), null);
                 if (selected_files != null) {
                     new_tab_menuitem.set_action_and_target_value (
@@ -1946,7 +1981,8 @@ namespace Files {
                 open_submenu.append_item (new_window_menuitem);
             }
 
-            if (!selected_file.is_mountable () &&
+            if (chooser == null &&
+                !selected_file.is_mountable () &&
                 !selected_file.is_root_network_folder () &&
                 can_open_file (selected_file)) {
 
@@ -2045,7 +2081,9 @@ namespace Files {
             Gtk.MenuItem? select_all_menuitem = null;
             Gtk.MenuItem? deselect_all_menuitem = null;
             Gtk.MenuItem? invert_selection_menuitem = null;
-            if (!all_selected) {
+            if (chooser != null && !chooser.multiple) {
+                /* A chooser that takes one file offers no way to select more */
+            } else if (!all_selected) {
                 select_all_menuitem = new Gtk.MenuItem () {
                     action_name = "common.select-all"
                 };
@@ -2265,7 +2303,10 @@ namespace Files {
                     menu.add (new Gtk.SeparatorMenuItem ());
                 } else {
                     if (!in_network_root) {
-                        menu.add (new Gtk.SeparatorMenuItem ());
+                        if (chooser == null) {
+                            menu.add (new Gtk.SeparatorMenuItem ());
+                        }
+
                         /* If something is pastable in the clipboard, show the option even if it is not enabled */
                         if (clipboard != null && clipboard.can_paste) {
                             if (clipboard.files_linked) {
@@ -2281,7 +2322,11 @@ namespace Files {
                             }
                         }
 
-                        menu.add (paste_menuitem);
+                        /* Without a label this is a blank row, which in a chooser would lead the menu */
+                        if (chooser == null || (clipboard != null && clipboard.can_paste)) {
+                            menu.add (paste_menuitem);
+                        }
+
                         if (select_all_menuitem != null) {
                             menu.add (select_all_menuitem);
                         }
@@ -2310,7 +2355,7 @@ namespace Files {
                 }
             }
 
-            if (!in_trash) {
+            if (!in_trash && chooser == null) {
                 // We send the actual files - it is up to the plugin to extract target
                 // if needed.  Color tag plugin needs actual file, others need target
                 plugins.hook_context_menu (menu, get_selected_files ());
@@ -2624,6 +2669,11 @@ namespace Files {
                     } else {
                         no_files_label_timeout_id = 0;
                         no_files_label.visible = slot.directory.is_empty ();
+                        if (chooser != null && chooser.filter != null && model.is_empty && !no_files_label.visible) {
+                            no_files_label.label = _("No files of this type here");
+                            no_files_label.visible = true;
+                        }
+
                         hidden_label.visible = !no_files_label.visible && (model.is_empty || slot.directory.show_hidden_override);
                         return Source.REMOVE;
                     }
@@ -2733,6 +2783,11 @@ namespace Files {
         }
 
         private void open_files_with (GLib.AppInfo app, GLib.List<Files.File> files) {
+            if (chooser != null) {
+                chooser.activated ();
+                return;
+            }
+
             MimeActions.open_multiple_gof_files_request (files, this, app);
         }
 
@@ -2957,7 +3012,26 @@ namespace Files {
         protected void on_view_selection_changed () {
             selected_files_invalid = true;
             one_or_less = (selected_files == null || selected_files.next == null);
+
+            /* A chooser follows the selection as it changes; Files only needs it when something acts on it */
+            if (chooser != null && chooser_selection_idle_id == 0) {
+                chooser_selection_idle_id = Idle.add (() => {
+                    chooser_selection_idle_id = 0;
+                    if (!is_frozen) {
+                        if (chooser != null && !chooser.multiple) {
+                            limit_selection_to_one ();
+                        }
+
+                        update_selected_files_and_menu ();
+                    }
+
+                    return Source.REMOVE;
+                });
+            }
         }
+
+        /* For views whose own selection mode allows more than a chooser does */
+        protected virtual void limit_selection_to_one () {}
 
 /** Keyboard event handling **/
         protected virtual bool on_view_key_press_event (uint original_keyval, uint keycode, Gdk.ModifierType state) {
@@ -3830,6 +3904,7 @@ namespace Files {
             cancel_timeout (ref drag_scroll_timer_id);
             cancel_timeout (ref add_remove_file_timeout_id);
             cancel_timeout (ref set_cursor_timeout_id);
+            cancel_timeout (ref chooser_selection_idle_id);
             cancel_timeout (ref draw_timeout_id);
             /* List View will take care of unloading subdirectories */
         }

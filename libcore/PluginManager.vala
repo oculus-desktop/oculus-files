@@ -41,7 +41,8 @@ public class Files.PluginManager : Object {
         menuitem_references = new Gee.LinkedList<Gtk.Widget> ();
         plugin_dirs = new string[0];
 
-        if (!is_admin) {
+        /* An empty plugin_dir means no plugins */
+        if (!is_admin && plugin_dir != "") {
             plugin_dirs += Path.build_filename (plugin_dir, "core");
             plugin_dirs += plugin_dir;
 

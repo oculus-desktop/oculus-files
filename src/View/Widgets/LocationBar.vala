@@ -57,6 +57,9 @@ namespace Files.View.Chrome {
 
         public signal void focus_file_request (GLib.File? file);
         public signal void escape ();
+        /* Set by a file chooser, which takes activated files itself instead of having them opened */
+        public signal void file_chosen (GLib.File file);
+        public bool in_chooser { get; set; default = false; }
 
         public LocationBar () {
             var _bread = new BreadcrumbsEntry ();
@@ -105,6 +108,12 @@ namespace Files.View.Chrome {
             on_search_results_exit ();
         }
         private void on_search_results_file_activated (GLib.File file) {
+            if (in_chooser) {
+                on_search_results_exit ();
+                file_chosen (file);
+                return;
+            }
+
             AppInfo? app = MimeActions.get_default_application_for_glib_file (file);
             MimeActions.open_glib_file_request.begin (file, this, app);
             on_search_results_exit ();
@@ -163,6 +172,10 @@ namespace Files.View.Chrome {
         }
 
         private void on_bread_open_with_request (GLib.File file, AppInfo? app) {
+            if (in_chooser) {
+                return;
+            }
+
             Files.MimeActions.open_glib_file_request.begin (file, this, app);
         }
 

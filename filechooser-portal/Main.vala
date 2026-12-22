@@ -21,21 +21,14 @@
 
 [DBus (name = "org.freedesktop.impl.portal.FileChooser")]
 public class Files.FileChooserPortal : Object {
-    private static bool opt_replace = false;
-    private static bool show_version = false;
+    public const string BUS_NAME = "org.freedesktop.impl.portal.desktop.oculus.files";
 
-    private HashTable<string, FileChooserDialog> dialogs;
+    private HashTable<string, View.ChooserWindow> dialogs;
     private DBusConnection connection;
-
-    private const OptionEntry[] ENTRIES = {
-        { "replace", 'r', 0, OptionArg.NONE, ref opt_replace, "Replace a running instance", null },
-        { "version", 0, 0, OptionArg.NONE, ref show_version, "Show program version.", null },
-        { null }
-    };
 
     public FileChooserPortal (DBusConnection connection) {
         this.connection = connection;
-        dialogs = new HashTable<string, FileChooserDialog> (str_hash, str_equal);
+        dialogs = new HashTable<string, View.ChooserWindow> (str_hash, str_equal);
     }
 
     /**
@@ -62,8 +55,8 @@ public class Files.FileChooserPortal : Object {
      *    title for the file chooser dialog
      * @param options
      *    Dictionary of extra options. valid keys are: "accept_label",
-     *    "choices", "current_filter", "directory", "filters", "multiple"
-     *    and "modal".
+     *    "choices", "current_filter", "current_folder", "directory",
+     *    "filters", "multiple" and "modal".
      * @param response
      *    User response, 0 on success, 1 if cancelled, 2 on fail.
      * @param results
@@ -87,7 +80,7 @@ public class Files.FileChooserPortal : Object {
 
         var directory = "directory" in options && options["directory"].get_boolean ();
 
-        var dialog = new FileChooserDialog (
+        var dialog = new View.ChooserWindow (
             directory ? Gtk.FileChooserAction.SELECT_FOLDER : Gtk.FileChooserAction.OPEN,
             parent_window,
             title
@@ -105,6 +98,12 @@ public class Files.FileChooserPortal : Object {
             dialog.accept_label = options["accept_label"].get_string ();
         } else {
             dialog.accept_label = dialog.select_multiple ? _("Select") : _("Open");
+        }
+
+        if ("current_folder" in options) {
+            dialog.set_current_folder (
+                FileUtils.sanitize_path (options["current_folder"].get_bytestring (), null, true)
+            );
         }
 
         if ("filters" in options) {
@@ -222,7 +221,7 @@ public class Files.FileChooserPortal : Object {
             return;
         }
 
-        var dialog = new FileChooserDialog (Gtk.FileChooserAction.SAVE, parent_window, title) {
+        var dialog = new View.ChooserWindow (Gtk.FileChooserAction.SAVE, parent_window, title) {
             accept_label = "accept_label" in options ? options["accept_label"].get_string () : _("Save")
         };
 
@@ -383,7 +382,7 @@ public class Files.FileChooserPortal : Object {
             return;
         }
 
-        var dialog = new Files.FileChooserDialog (Gtk.FileChooserAction.SELECT_FOLDER, parent_window, title) {
+        var dialog = new View.ChooserWindow (Gtk.FileChooserAction.SELECT_FOLDER, parent_window, title) {
             accept_label = "accept_label" in options ? options["accept_label"].get_string () : _("Save")
         };
 
@@ -509,57 +508,5 @@ public class Files.FileChooserPortal : Object {
         replace_button.get_style_context ().add_class (Gtk.STYLE_CLASS_DESTRUCTIVE_ACTION);
 
         return replace_dialog;
-    }
-
-    private static void on_bus_acquired (DBusConnection connection, string name) {
-        try {
-            connection.register_object ("/org/freedesktop/portal/desktop", new FileChooserPortal (connection));
-        } catch (Error e) {
-            critical ("Unable to register the object: %s", e.message);
-            // Should we quit main loop if this happens?
-        }
-    }
-
-    public static int main (string[] args) {
-        Intl.setlocale (LocaleCategory.ALL, "");
-        Intl.bind_textdomain_codeset (Config.GETTEXT_PACKAGE, "UTF-8");
-        Intl.textdomain (Config.GETTEXT_PACKAGE);
-        Intl.bindtextdomain (Config.GETTEXT_PACKAGE, Config.LOCALE_DIR);
-
-        /* Avoid pointless and confusing recursion */
-        Environment.unset_variable ("GTK_USE_PORTAL");
-
-        Gtk.init (ref args);
-
-        var context = new OptionContext ("- FileChooser portal");
-        context.add_main_entries (ENTRIES, null);
-        try {
-            context.parse (ref args);
-        } catch (Error e) {
-            printerr ("%s: %s", Environment.get_application_name (), e.message);
-            printerr ("\n");
-            printerr ("Try \"%s --help\" for more information.", Environment.get_prgname ());
-            printerr ("\n");
-            return 1;
-        }
-
-        if (show_version) {
-          print ("0.0 \n");
-          return 0;
-        }
-
-        var loop = new MainLoop (null, false);
-        var owner_id = Bus.own_name (
-            BusType.SESSION,
-            "org.freedesktop.impl.portal.desktop.oculus.files",
-            BusNameOwnerFlags.ALLOW_REPLACEMENT | (opt_replace ? BusNameOwnerFlags.REPLACE : 0),
-            on_bus_acquired,
-            () => debug ("org.freedesktop.impl.portal.desktop.oculus.files acquired"),
-            () => loop.quit ()
-        );
-        loop.run ();
-        Bus.unown_name (owner_id);
-
-        return 0;
     }
 }

@@ -41,6 +41,9 @@ pantheon_files_exec = executable (
     'View/PrivacyModeOn.vala',
     'View/Slot.vala',
     'View/ViewContainer.vala',
+    'View/ViewHost.vala',
+    'View/ChooserOptions.vala',
+    'View/ChooserWindow.vala',
     'View/Window.vala',
     'View/DetailsColumn.vala',
 
@@ -64,8 +67,13 @@ pantheon_files_exec = executable (
     'View/Sidebar/VolumeRow.vala',
     'View/Sidebar/VolumelessMountRow.vala',
 
+    # The file chooser portal, served by this program
+    filechooser_portal_sources,
+
     dependencies : [
         pantheon_files_deps,
+        dependency('gdk-x11-3.0'),
+        dependency('gdk-wayland-3.0')
     ],
     install: true,
 )

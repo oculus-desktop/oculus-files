@@ -492,7 +492,9 @@ namespace Files.View {
             if (source == current_slot) {
                 clear_file_details ();
 
+                /* A chooser is too narrow for a preview: it scrolls the file names out of sight */
                 if (Files.Preferences.get_default ().show_file_preview &&
+                    ctab.chooser == null &&
                     files.length () == 1) {
 
                     draw_file_details (files.data, current_slot.get_directory_view ());

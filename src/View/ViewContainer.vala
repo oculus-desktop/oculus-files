@@ -27,8 +27,11 @@ namespace Files.View {
     public class ViewContainer : Gtk.Box {
         public Gtk.Widget? content_item;
         public bool can_show_folder { get; private set; default = false; }
-        private View.Window? _window = null;
-        public View.Window window {
+        private View.ViewHost? _window = null;
+        /* Set only in a file chooser, before the first view is added */
+        public Files.ChooserOptions? chooser { get; construct; }
+
+        public View.ViewHost window {
             get {
                 return _window;
             }
@@ -44,6 +47,10 @@ namespace Files.View {
                 _window.loading_uri (slot.location.get_uri ());
                 load_directory ();
             }
+        }
+
+        public ViewContainer.for_chooser (Files.ChooserOptions chooser) {
+            Object (chooser: chooser);
         }
 
         public Files.AbstractSlot? view = null;
@@ -596,6 +603,9 @@ namespace Files.View {
             GLib.List<unowned Files.File> files
         ) {
             overlay_statusbar.selection_changed (files, aslot is Miller);
+            if (chooser != null) {
+                chooser.selection_changed ();
+            }
         }
 
         private void on_button_pressed_event (int n_press, double x, double y) {

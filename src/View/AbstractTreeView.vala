@@ -47,6 +47,7 @@ namespace Files {
                 rubber_banding = true
             };
 
+            /* Also in a chooser that takes one file: in SINGLE mode GTK selects a row by itself on focus */
             tree.get_selection ().set_mode (Gtk.SelectionMode.MULTIPLE);
 
             name_column = new Gtk.TreeViewColumn () {
@@ -119,6 +120,22 @@ namespace Files {
             } else {
                 return null;
             }
+        }
+
+        protected override void limit_selection_to_one () {
+            var selection = tree.get_selection ();
+            if (selection.count_selected_rows () < 2) {
+                return;
+            }
+
+            Gtk.TreePath? keep = null;
+            tree.get_cursor (out keep, null);
+            if (keep == null || !selection.path_is_selected (keep)) {
+                keep = selection.get_selected_rows (null).data.copy ();
+            }
+
+            selection.unselect_all ();
+            selection.select_path (keep);
         }
 
         public override void tree_select_all () {

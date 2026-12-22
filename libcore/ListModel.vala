@@ -60,6 +60,14 @@ public class Files.ListModel : Gtk.TreeStore, Gtk.TreeModel {
     }
 
     public bool show_hidden_files { get; set; default = false; }
+
+    /* Lets a file chooser leave out the files its filter does not match */
+    public delegate bool VisibleFunc (Files.File file);
+    private VisibleFunc? visible_func = null;
+
+    public void set_visible_func (owned VisibleFunc func) {
+        visible_func = (owned) func;
+    }
     public bool is_empty {
         get {
             return file_treerow_map.size == 0;
@@ -341,7 +349,7 @@ public class Files.ListModel : Gtk.TreeStore, Gtk.TreeModel {
 
             set_sorting_off ();
             foreach (var file in files) {
-                if (!show_hidden_files && file.is_hidden) {
+                if ((!show_hidden_files && file.is_hidden) || (visible_func != null && !visible_func (file))) {
                     continue;
                 }
 
@@ -411,6 +419,10 @@ public class Files.ListModel : Gtk.TreeStore, Gtk.TreeModel {
 
         if (get_first_iter_for_file (file, out file_iter)) {
             return false; // The file is already in the model - ignore the request to add
+        }
+
+        if (visible_func != null && !visible_func (file)) {
+            return false;
         }
 
         if (get_first_iter_for_file (dir.file, out parent_iter)) {
