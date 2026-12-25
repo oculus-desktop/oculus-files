@@ -252,10 +252,20 @@ uint mode_of (string path) {
 
 void test_properties_of_several () {
     var path = folder ();
+    /* A folder's own size counts too and depends on the filesystem, so the total may be in bytes or in kB.
+     * The long names make it kB on filesystems that would report only a few bytes for the folder. */
+    for (int i = 0; i < 12; i++) {
+        try {
+            FileUtils.set_contents (Path.build_filename (path, "sub", string.nfill (200, (char) ('a' + i))), "");
+        } catch (FileError e) {
+            error (e.message);
+        }
+    }
+
     Common.select (path, { "alpha.txt", "sub" });
     Common.view_action ("common", "properties");
     var properties = dialog<Files.View.PropertiesWindow> ();
-    Harness.wait_until (() => "bytes" in Harness.label_text (properties), "the size");
+    Harness.wait_until (() => has_size (properties), "the size");
     var text = Harness.label_text (properties);
     assert_true ("2 selected items (1 folder, 1 file)" in text);
     properties.destroy ();
@@ -264,9 +274,14 @@ void test_properties_of_several () {
     Common.view ().unselect_all ();
     Common.view_action ("common", "properties");
     properties = dialog<Files.View.PropertiesWindow> ();
-    Harness.wait_until (() => "bytes" in Harness.label_text (properties), "the size");
+    Harness.wait_until (() => has_size (properties), "the size");
     assert_true (Path.get_basename (path) in entry_texts (properties) + Harness.label_text (properties));
     properties.destroy ();
+}
+
+/* Whether a label shows a size, as format_size () writes one */
+bool has_size (Gtk.Widget widget) {
+    return Regex.match_simple ("[0-9].(bytes|kB)", Harness.label_text (widget));
 }
 
 string entry_texts (Gtk.Widget widget) {
