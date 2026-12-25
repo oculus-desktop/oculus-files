@@ -3916,6 +3916,8 @@ namespace Files {
         public void close () {
             is_frozen = true; /* stop signal handlers running during destruction */
             cancel ();
+            /* It reads the slot, which may be gone by the time it would run */
+            cancel_timeout (ref no_files_label_timeout_id);
             unselect_all ();
         }
 

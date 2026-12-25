@@ -909,6 +909,11 @@ public class Files.Directory : Object {
     }
 
     private void changed_and_refresh (Files.File gof) {
+        /* Removed while its info was being read: telling the views would list it again */
+        if (gof.is_gone) {
+            return;
+        }
+
         gof.update (); // Updates all file info including icon and content-type
 
         if (!gof.is_hidden || Preferences.get_default ().show_hidden_files) {
@@ -1155,8 +1160,26 @@ public class Files.Directory : Object {
         }
     }
 
-    // Can we assume all from same parent location??
+    /* Removals seen in several folders can arrive together, so each folder gets its own */
     public static void notify_files_removed (List<GLib.File> files) {
+        var same_folder = new List<GLib.File> ();
+        foreach (unowned var loc in files) {
+            var parent = loc.get_parent ();
+            var previous = same_folder != null ? same_folder.data.get_parent () : null;
+            if (previous != null && (parent == null || !previous.equal (parent))) {
+                notify_files_removed_from_folder (same_folder);
+                same_folder = new List<GLib.File> ();
+            }
+
+            same_folder.append (loc);
+        }
+
+        if (same_folder != null) {
+            notify_files_removed_from_folder (same_folder);
+        }
+    }
+
+    private static void notify_files_removed_from_folder (List<GLib.File> files) {
         bool files_removed = false;
         Directory? first_dir = cache_lookup_parent (files.data);
         if (first_dir != null) {

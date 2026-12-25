@@ -103,7 +103,7 @@ void test_thumbnail_states () {
     int request;
     assert_false (thumbnailer.queue_file (text, out request));
     assert_cmpint (request, CompareOperator.EQ, -1);
-    assert_true (text.thumbstate == Files.File.ThumbState.NONE);
+    assert_cmpuint (text.thumbstate, CompareOperator.EQ, Files.File.ThumbState.NONE);
 
     var files = new List<Files.File> ();
     files.append (good);
@@ -111,12 +111,12 @@ void test_thumbnail_states () {
     files.append (text);
     assert_true (thumbnailer.queue_files (files, out request));
     assert_cmpint (request, CompareOperator.GT, 0);
-    assert_true (good.thumbstate == Files.File.ThumbState.LOADING);
+    assert_cmpuint (good.thumbstate, CompareOperator.EQ, Files.File.ThumbState.LOADING);
 
     wait_until (() => finished > 0);
     spin (100);
-    assert_true (good.thumbstate == Files.File.ThumbState.READY);
-    assert_true (bad.thumbstate == Files.File.ThumbState.NONE);
+    assert_cmpuint (good.thumbstate, CompareOperator.EQ, Files.File.ThumbState.READY);
+    assert_cmpuint (bad.thumbstate, CompareOperator.EQ, Files.File.ThumbState.NONE);
 }
 
 int main (string[] args) {

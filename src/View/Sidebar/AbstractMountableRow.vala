@@ -165,6 +165,8 @@ public abstract class Sidebar.AbstractMountableRow : Sidebar.BookmarkRow, Sideba
         add_mountable_tooltip.begin ();
 
         update_visibilities ();
+        /* The name is set after construction, and the eject button names the device */
+        notify["custom-name"].connect (() => update_visibilities ());
 
         var safely_remove_action = new SimpleAction ("safely-remove", null);
         safely_remove_action.activate.connect (() => safely_remove_drive.begin ());

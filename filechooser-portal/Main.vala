@@ -139,7 +139,7 @@ public class Files.FileChooserPortal : Object {
             switch (id) {
                 case Gtk.ResponseType.OK:
                     _results["uris"] = dialog.get_uris ();
-                    _results["choices"] = dialog.get_choices ();
+                    _results["choices"] = new Variant.array (new VariantType ("(ss)"), dialog.get_choices ());
                     _results["writable"] = !dialog.read_only;
                     if (dialog.filter != null) {
                         _results["current_filter"] = dialog.filter.to_gvariant ();
@@ -285,7 +285,7 @@ public class Files.FileChooserPortal : Object {
             switch (id) {
                 case Gtk.ResponseType.OK:
                     _results["uris"] = dialog.get_uris ();
-                    _results["choices"] = dialog.get_choices ();
+                    _results["choices"] = new Variant.array (new VariantType ("(ss)"), dialog.get_choices ());
                     if (dialog.filter != null) {
                         _results["current_filter"] = dialog.filter.to_gvariant ();
                     }
@@ -427,7 +427,7 @@ public class Files.FileChooserPortal : Object {
                     }
 
                     _results["uris"] = uris;
-                    _results["choices"] = dialog.get_choices ();
+                    _results["choices"] = new Variant.array (new VariantType ("(ss)"), dialog.get_choices ());
                     _response = 0;
                     break;
                 case Gtk.ResponseType.CANCEL:

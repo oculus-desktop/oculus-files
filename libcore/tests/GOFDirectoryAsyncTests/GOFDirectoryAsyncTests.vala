@@ -55,7 +55,7 @@ void run_load_folder_test (LoadFolderTest test) {
     var dir = test (test_dir_path, loop);
     dir.allow_user_interaction = false;
 
-    assert (dir.state == Directory.State.NOT_LOADED);
+    assert_cmpint (dir.state, CompareOperator.EQ, Directory.State.NOT_LOADED);
 
     dir.init ();
     loop.run ();
@@ -67,16 +67,16 @@ void run_load_folder_test (LoadFolderTest test) {
 /*** Test functions ***/
 Directory load_non_existent_local_test (string test_dir_path, MainLoop loop) {
     GLib.File gfile = GLib.File.new_for_commandline_arg (test_dir_path);
-    assert (!gfile.query_exists (null));
+    assert_false (gfile.query_exists (null));
 
     var dir = Directory.from_gfile (gfile);
     dir.done_loading.connect (() => {
-        assert (dir.displayed_files_count == 0);
-        assert (!dir.can_load);
-        assert (!dir.file.is_connected);
-        assert (!dir.file.is_mounted);
-        assert (!dir.file.exists);
-        assert (dir.state == Directory.State.NOT_LOADED);
+        assert_cmpuint (dir.displayed_files_count, CompareOperator.EQ, 0);
+        assert_false (dir.can_load);
+        assert_false (dir.file.is_connected);
+        assert_false (dir.file.is_mounted);
+        assert_false (dir.file.exists);
+        assert_cmpint (dir.state, CompareOperator.EQ, Directory.State.NOT_LOADED);
         loop.quit ();
     });
 
@@ -87,12 +87,12 @@ Directory load_empty_local_test (string test_dir_path, MainLoop loop) {
     var dir = setup_temp_async (test_dir_path, 0);
 
     dir.done_loading.connect (() => {
-        assert (dir.displayed_files_count == 0);
-        assert (dir.can_load);
-        assert (dir.file.is_connected);
-        assert (!dir.file.is_mounted);
-        assert (dir.file.exists);
-        assert (dir.state == Directory.State.LOADED);
+        assert_cmpuint (dir.displayed_files_count, CompareOperator.EQ, 0);
+        assert_true (dir.can_load);
+        assert_true (dir.file.is_connected);
+        assert_false (dir.file.is_mounted);
+        assert_true (dir.file.exists);
+        assert_cmpint (dir.state, CompareOperator.EQ, Directory.State.LOADED);
         loop.quit ();
     });
 
@@ -105,17 +105,17 @@ Directory load_populated_local_test (string test_dir_path, MainLoop loop) {
 
     var dir = setup_temp_async (test_dir_path, n_files);
 
-    assert (dir.ref_count == 2); //Extra ref from pending cache;
+    assert_cmpuint (dir.ref_count, CompareOperator.EQ, 2); //Extra ref from pending cache;
 
     dir.file_loaded.connect (() => {
         file_loaded_signal_count++;
     });
 
     dir.done_loading.connect (() => {
-        assert (dir.displayed_files_count == n_files);
-        assert (dir.can_load);
-        assert (dir.state == Directory.State.LOADED);
-        assert (file_loaded_signal_count == n_files);
+        assert_cmpuint (dir.displayed_files_count, CompareOperator.EQ, n_files);
+        assert_true (dir.can_load);
+        assert_cmpint (dir.state, CompareOperator.EQ, Directory.State.LOADED);
+        assert_cmpuint (file_loaded_signal_count, CompareOperator.EQ, n_files);
 
         loop.quit ();
     });
@@ -137,14 +137,14 @@ Directory load_cached_local_test (string test_dir_path, MainLoop loop) {
                 file_loaded_signal_count++;
             });
 
-            assert (!dir.loaded_from_cache);
+            assert_false (dir.loaded_from_cache);
             dir.init ();
         } else {
-            assert (dir.displayed_files_count == n_files);
-            assert (dir.can_load);
-            assert (dir.state == Directory.State.LOADED);
-            assert (file_loaded_signal_count == n_files);
-            assert (dir.loaded_from_cache);
+            assert_cmpuint (dir.displayed_files_count, CompareOperator.EQ, n_files);
+            assert_true (dir.can_load);
+            assert_cmpint (dir.state, CompareOperator.EQ, Directory.State.LOADED);
+            assert_cmpuint (file_loaded_signal_count, CompareOperator.EQ, n_files);
+            assert_true (dir.loaded_from_cache);
             loop.quit ();
         }
     });
@@ -161,7 +161,7 @@ Directory reload_populated_local_test (string test_dir_path, MainLoop loop) {
     var dir = setup_temp_async (test_dir_path, n_files, "txt", tmp_pth);
 
     dir.done_loading.connect (() => {
-        assert (!dir.loaded_from_cache);
+        assert_false (dir.loaded_from_cache);
 
         if (loads == 0) {
             ref_count_before_reload = dir.ref_count;
@@ -172,10 +172,10 @@ Directory reload_populated_local_test (string test_dir_path, MainLoop loop) {
             dir.cancel ();
             dir.reload ();
         } else {
-            assert (dir.displayed_files_count == n_files);
-            assert (dir.can_load);
-            assert (dir.state == Directory.State.LOADED);
-            assert (dir.ref_count == ref_count_before_reload);
+            assert_cmpuint (dir.displayed_files_count, CompareOperator.EQ, n_files);
+            assert_true (dir.can_load);
+            assert_cmpint (dir.state, CompareOperator.EQ, Directory.State.LOADED);
+            assert_cmpuint (dir.ref_count, CompareOperator.EQ, ref_count_before_reload);
 
             tear_down_file (tmp_pth);
 
@@ -192,19 +192,19 @@ Directory reload_populated_local_test (string test_dir_path, MainLoop loop) {
 
 void empty_cache_test () {
     Files.Directory.empty_dir_cache ();
-    assert (Files.Directory.cache_lookup (GLib.File.new_for_path (Path.DIR_SEPARATOR_S)) == null);
+    assert_null (Files.Directory.cache_lookup (GLib.File.new_for_path (Path.DIR_SEPARATOR_S)));
 }
 
 Directory dir_cache_lookup_test (string test_dir_path, MainLoop loop) {
     // Test cache operations after creating from directory
     var dir = setup_temp_async (test_dir_path, 50);
-    assert (Files.Directory.cache_lookup (dir.creation_key) != null);
+    assert_nonnull (Files.Directory.cache_lookup (dir.creation_key));
 
     dir.done_loading.connect (() => {
-        assert (dir.creation_key == dir.location);
-        assert (Files.Directory.cache_lookup (dir.location) != null);
+        assert_true (dir.creation_key == dir.location);
+        assert_nonnull (Files.Directory.cache_lookup (dir.location));
         Files.Directory.remove_dir_from_cache (dir);
-        assert (Files.Directory.cache_lookup (dir.location) == null);
+        assert_null (Files.Directory.cache_lookup (dir.location));
         loop.quit ();
     });
 
@@ -218,20 +218,20 @@ Directory dir_cache_lookup2_test (string test_dir_path, MainLoop loop) {
     var pth = test_dir_path + Path.DIR_SEPARATOR_S + "test_file";
     Posix.system ("touch " + pth);
     GLib.File gfile = GLib.File.new_for_commandline_arg (pth);
-    assert (gfile.query_exists (null));
+    assert_true (gfile.query_exists (null));
 
     Directory dir = Directory.from_gfile (gfile);
-    assert (dir != null);
-    assert (Files.Directory.cache_lookup (dir.creation_key) != null);
+    assert_nonnull (dir);
+    assert_nonnull (Files.Directory.cache_lookup (dir.creation_key));
 
     dir.done_loading.connect (() => {
         // We currently use the parent of regular files as creation key and
         // this is expected to be the same as the location (to be tested)
         // Previously the creation key could differ from the location.
-        assert (dir.creation_key == dir.location);
-        assert (Files.Directory.cache_lookup (dir.location) != null);
+        assert_true (dir.creation_key == dir.location);
+        assert_nonnull (Files.Directory.cache_lookup (dir.location));
         Files.Directory.remove_dir_from_cache (dir);
-        assert (Files.Directory.cache_lookup (dir.location) == null);
+        assert_null (Files.Directory.cache_lookup (dir.location));
         loop.quit ();
     });
 
@@ -240,7 +240,7 @@ Directory dir_cache_lookup2_test (string test_dir_path, MainLoop loop) {
 
 /*** Helper functions ***/
 Directory setup_temp_async (string path, uint n_files, string? extension = null, string? path_to_template = null) {
-    assert (extension == null || extension.length > 0 || extension.length < 5);
+    assert_true (extension == null || extension.length > 0 || extension.length < 5);
 
     Posix.system ("mkdir " + path);
     string extn = "";
@@ -260,10 +260,10 @@ Directory setup_temp_async (string path, uint n_files, string? extension = null,
     }
 
     GLib.File gfile = GLib.File.new_for_commandline_arg (path);
-    assert (gfile.query_exists (null));
+    assert_true (gfile.query_exists (null));
 
     Directory dir = Directory.from_gfile (gfile);
-    assert (dir != null);
+    assert_nonnull (dir);
     return dir;
 }
 

@@ -1,0 +1,60 @@
+# The program without main(), so that tests can drive its windows and dialogs
+files_app_test_lib = static_library(
+    'files-app-test',
+    files_app_sources,
+    filechooser_portal_sources,
+    dependencies: [
+        pantheon_files_deps,
+        dependency('gdk-x11-3.0'),
+        dependency('gdk-wayland-3.0')
+    ],
+    build_by_default: false,
+    install: false,
+)
+
+files_test_schemas = custom_target(
+    'test-schemas',
+    input: meson.project_source_root() / 'data' / 'schemas' / meson.project_name() + '.gschema.xml',
+    output: 'gschemas.compiled',
+    command: [
+        find_program('glib-compile-schemas'),
+        '--targetdir=@OUTDIR@',
+        meson.project_source_root() / 'data' / 'schemas'
+    ],
+    build_by_default: false,
+)
+
+files_app_test_deps = declare_dependency(
+    link_with: files_app_test_lib,
+    include_directories: files_app_test_lib.private_dir_include(),
+    dependencies: pantheon_files_deps,
+)
+
+# Each program gets its own HOME and XDG folders under the build tree. They share a display, so they run one
+# at a time.
+foreach name : ['Window', 'View', 'Chooser', 'Sidebar', 'Menu', 'PathBar', 'CommandLine']
+    exec = executable(
+        'App' + name + 'Tests',
+        'Harness.vala',
+        'Common.vala',
+        name + 'Tests.vala', name == 'Sidebar' ? ['FakeVolumes.vala'] : [],
+        dependencies: files_app_test_deps,
+        build_by_default: false,
+        install: false,
+    )
+
+    home = meson.current_build_dir() / 'home-' + name
+    test('App' + name + 'Tests', exec,
+        depends: files_test_schemas,
+        is_parallel: false,
+        timeout: 120,
+        env: [
+            'HOME=' + home,
+            'XDG_CONFIG_HOME=' + home / '.config',
+            'XDG_DATA_HOME=' + home / '.local' / 'share',
+            'XDG_CACHE_HOME=' + home / '.cache',
+            'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(),
+            'GSETTINGS_BACKEND=memory',
+        ]
+    )
+endforeach

@@ -1,0 +1,150 @@
+/* A Files window on a scratch folder, driven through its actions */
+using Common;
+
+string root;
+
+/* CI runs the tests as root, which the tabs say */
+string tab_title (string name) {
+    return Posix.getuid () == 0 ? name + " (as Administrator)" : name;
+}
+
+void test_opens_folder () {
+    open (root, Files.ViewMode.ICON);
+
+    assert_cmpint (window.tab_view.n_pages, CompareOperator.EQ, 1);
+    assert_cmpstr (here (), CompareOperator.EQ, root);
+    assert_cmpint (container ().view_mode, CompareOperator.EQ, Files.ViewMode.ICON);
+    assert_cmpstr (window.tab_view.selected_page.title, CompareOperator.EQ, tab_title ("project"));
+    assert_cmpint (((Files.View.Slot) container ().view).displayed_files_count, CompareOperator.EQ, 3);
+}
+
+void test_navigation () {
+    var sub = Path.build_filename (root, "sub");
+    window.uri_path_change_request (File.new_for_path (sub).get_uri ());
+    Harness.wait_until (() => here () == sub, "sub folder");
+    wait_loaded ();
+    assert_true (container ().can_go_back);
+
+    act ("back", new Variant.int32 (1));
+    Harness.wait_until (() => here () == root, "going back");
+    wait_loaded ();
+    assert_true (container ().can_go_forward);
+    /* The folder left is selected again */
+    unowned var selected = container ().view.get_selected_files ();
+    assert_cmpuint (selected.length (), CompareOperator.EQ, 1);
+    assert_cmpstr (selected.data.basename, CompareOperator.EQ, "sub");
+
+    act ("forward", new Variant.int32 (1));
+    Harness.wait_until (() => here () == sub, "going forward");
+    wait_loaded ();
+
+    act ("go-to", new Variant.string ("UP"));
+    Harness.wait_until (() => here () == root, "going up");
+    wait_loaded ();
+
+    act ("go-to", new Variant.string ("HOME"));
+    Harness.wait_until (() => here () == Environment.get_home_dir (), "going home");
+    wait_loaded ();
+
+    act ("go-to", new Variant.string ("ROOT"));
+    Harness.wait_until (() => here () == "/", "going to the root");
+    wait_loaded ();
+
+    window.uri_path_change_request (File.new_for_path (root).get_uri ());
+    Harness.wait_until (() => here () == root, "returning");
+    wait_loaded ();
+}
+
+void test_view_modes () {
+    Files.ViewMode[] modes = { Files.ViewMode.LIST, Files.ViewMode.MILLER_COLUMNS, Files.ViewMode.ICON };
+    foreach (var mode in modes) {
+        act ("view-mode", new Variant.uint32 (mode));
+        wait_loaded ();
+        assert_cmpint (container ().view_mode, CompareOperator.EQ, mode);
+        assert_cmpstr (here (), CompareOperator.EQ, root);
+    }
+
+    var settings = new Settings ("io.elementary.files.preferences");
+    assert_cmpint (settings.get_enum ("default-viewmode"), CompareOperator.EQ, Files.ViewMode.ICON);
+}
+
+void test_tabs () {
+    act ("tab", new Variant.string ("NEW"));
+    Harness.wait_until (() => window.tab_view.n_pages == 2, "a new tab");
+    wait_loaded ();
+    assert_cmpstr (here (), CompareOperator.EQ, Environment.get_home_dir ());
+
+    act ("tab", new Variant.string ("PREVIOUS"));
+    assert_cmpstr (here (), CompareOperator.EQ, root);
+    act ("tab", new Variant.string ("NEXT"));
+    assert_cmpstr (here (), CompareOperator.EQ, Environment.get_home_dir ());
+
+    act ("tab", new Variant.string ("CLOSE"));
+    Harness.wait_until (() => window.tab_view.n_pages == 1, "the tab to close");
+    assert_cmpstr (here (), CompareOperator.EQ, root);
+
+    act ("tab", new Variant.string ("TAB"));
+    Harness.wait_until (() => window.tab_view.n_pages == 2, "a duplicate tab");
+    wait_loaded ();
+    assert_cmpstr (here (), CompareOperator.EQ, root);
+
+    /* Folders with the same name get told apart */
+    var other = Harness.mkdir (Path.build_filename (root, "sub"), "project");
+    window.uri_path_change_request (File.new_for_path (other).get_uri ());
+    Harness.wait_until (() => here () == other, "the other project folder");
+    wait_loaded ();
+    var first = window.tab_view.get_nth_page (0).title;
+    var second = window.tab_view.get_nth_page (1).title;
+    assert_cmpstr (first, CompareOperator.NE, second);
+    assert_true (first.contains ("project"));
+    assert_true (second.contains ("project"));
+
+    act ("tab", new Variant.string ("CLOSE"));
+    Harness.wait_until (() => window.tab_view.n_pages == 1, "the tab to close");
+    /* A closed tab can be brought back */
+    act ("tabhistory-restore", new Variant.string (File.new_for_path (other).get_uri ()));
+    Harness.wait_until (() => window.tab_view.n_pages == 2, "the closed tab to return");
+    wait_loaded ();
+    assert_cmpstr (here (), CompareOperator.EQ, other);
+
+    /* The tab menu acts on the tab it was opened on */
+    window.tab_view.setup_menu (window.tab_view.get_nth_page (0));
+    act ("tabmenu-duplicate");
+    Harness.wait_until (() => window.tab_view.n_pages == 3, "duplicating from the tab menu");
+    wait_loaded ();
+    assert_cmpstr (here (), CompareOperator.EQ, root);
+    window.tab_view.setup_menu (window.tab_view.get_nth_page (0));
+    act ("tabmenu-close-others");
+    Harness.wait_until (() => window.tab_view.n_pages == 1, "closing the other tabs");
+    assert_cmpstr (here (), CompareOperator.EQ, root);
+    act ("tab", new Variant.string ("NEW"));
+    Harness.wait_until (() => window.tab_view.n_pages == 2, "a new tab");
+    wait_loaded ();
+    window.tab_view.setup_menu (window.tab_view.get_nth_page (0));
+    act ("tabmenu-close-end");
+    Harness.wait_until (() => window.tab_view.n_pages == 1, "closing tabs to the right");
+    assert_cmpstr (here (), CompareOperator.EQ, root);
+    Harness.spin ();
+}
+
+void main_window_tests (string[] args) {
+    Test.add_func ("/window/opens-folder", test_opens_folder);
+    Test.add_func ("/window/navigation", test_navigation);
+    Test.add_func ("/window/view-modes", test_view_modes);
+    Test.add_func ("/window/tabs", test_tabs);
+}
+
+int main (string[] args) {
+    unowned string[] unowned_args = args;
+    if (!Harness.setup (ref unowned_args)) {
+        return 77;
+    }
+
+    Harness.start_application ();
+    root = Harness.scratch ("project");
+    Harness.write (root, "alpha.txt", "alpha");
+    Harness.write (root, "beta.txt", "beta");
+    Harness.mkdir (root, "sub");
+    main_window_tests (args);
+    return Test.run ();
+}

@@ -8,12 +8,10 @@ pantheon_files_deps = [
     portal_gtk3_dep
 ]
 
-pantheon_files_exec = executable (
-    meson.project_name (),
-
+# Everything but main(), which the tests build again
+files_app_sources = files(
     'Application.vala',
     'DeepCount.vala',
-    'main.vala',
     'ProgressUIHandler.vala',
 
     'Dialogs/AbstractPropertiesDialog.vala',
@@ -65,7 +63,14 @@ pantheon_files_exec = executable (
     'View/Sidebar/NetworkRow.vala',
     'View/Sidebar/SidebarWindow.vala',
     'View/Sidebar/VolumeRow.vala',
-    'View/Sidebar/VolumelessMountRow.vala',
+    'View/Sidebar/VolumelessMountRow.vala'
+)
+
+pantheon_files_exec = executable (
+    meson.project_name (),
+
+    files_app_sources,
+    'main.vala',
 
     # The file chooser portal, served by this program
     filechooser_portal_sources,
@@ -77,3 +82,5 @@ pantheon_files_exec = executable (
     ],
     install: true,
 )
+
+subdir('tests')

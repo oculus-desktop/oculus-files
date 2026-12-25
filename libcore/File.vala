@@ -780,7 +780,7 @@ public class Files.File : GLib.Object {
         /* unknown file uid */
         if (uid == -1 ||
             owner == null ||
-            uid == uint.parse (owner) ||
+            owner == uid.to_string () || // An account with no name, root's name does not parse as one
             is_trashed ()) {
 
             return false;
@@ -814,7 +814,7 @@ public class Files.File : GLib.Object {
     public bool can_set_permissions () {
         if (uid == -1 ||
             owner == null ||
-            uid == uint.parse (owner) ||
+            owner == uid.to_string () || // An account with no name, root's name does not parse as one
             is_trashed ()) {
 
             return false;
