@@ -925,6 +925,11 @@ public class Files.Directory : Object {
     private void notify_file_added (Files.File gof, bool is_internal) {
         // Do not delay adding file to model - use fallback is_hidden
         if ((!gof.is_hidden || Preferences.get_default ().show_hidden_files)) {
+            // While still loading, the listing does the counting
+            if (state == State.LOADED) {
+                displayed_files_count++;
+            }
+
             file_added (gof, is_internal);
         }
 
@@ -955,6 +960,10 @@ public class Files.Directory : Object {
         this.file_hash.remove (gof.location);
 
         if (!gof.is_hidden || Preferences.get_default ().show_hidden_files) {
+            if (state == State.LOADED && displayed_files_count > 0) {
+                displayed_files_count--;
+            }
+
             file_deleted (gof);
         }
 
@@ -1093,24 +1102,35 @@ public class Files.Directory : Object {
     // each file operation depending on whether the folder supported monitoring and whether operation was internal
     // or external. If the file is already in the cache we do not add it again
     public static void notify_changes_added (List<Files.FileChanges.Change> changes) {
+        var same_folder = new List<unowned Files.FileChanges.Change> ();
+        foreach (unowned var change in changes) {
+            var parent = change.from.get_parent ();
+            var previous = same_folder != null ? same_folder.data.from.get_parent () : null;
+            if (previous != null && (parent == null || !previous.equal (parent))) {
+                notify_changes_added_to_folder (same_folder);
+                same_folder = new List<unowned Files.FileChanges.Change> ();
+            }
+
+            same_folder.append (change);
+        }
+
+        if (same_folder != null) {
+            notify_changes_added_to_folder (same_folder);
+        }
+    }
+
+    private static void notify_changes_added_to_folder (List<unowned Files.FileChanges.Change> changes) {
         bool already_present = false;
         bool files_added = false;
         Directory? first_dir = cache_lookup_parent (changes.data.from);
         if (first_dir != null) {
             foreach (unowned var change in changes) {
                 // `change.from`` holds the location of the newly created file, not where it came from
-                var dir = cache_lookup_parent (change.from);
-                // Children of newly created folder must have null parent Files.Directory
-                // We expect each set of changes to refer to the same Directory
-                if (dir != null && dir == first_dir) {
-                    Files.File gof = first_dir.file_cache_find_or_insert (change.from, out already_present, true);
-                    if (!already_present) {
-                        files_added = true;
-                        first_dir.notify_file_added (gof, change.is_internal);
-                    } // Else ignore files already added from duplicate event or internally
-                } else {
-                    critical ("Unexpected parent of newly created file");
-                }
+                Files.File gof = first_dir.file_cache_find_or_insert (change.from, out already_present, true);
+                if (!already_present) {
+                    files_added = true;
+                    first_dir.notify_file_added (gof, change.is_internal);
+                } // Else ignore files already added from duplicate event or internally
             }
 
             if (files_added) {
@@ -1177,6 +1197,14 @@ public class Files.Directory : Object {
         if (same_folder != null) {
             notify_files_removed_from_folder (same_folder);
         }
+
+        // A removed folder that is itself shown has to be told too, whether or not its parent is shown
+        foreach (unowned var loc in files) {
+            var dir = cache_lookup (loc);
+            if (dir != null) {
+                dir.file_deleted (dir.file);
+            }
+        }
     }
 
     private static void notify_files_removed_from_folder (List<GLib.File> files) {
@@ -1208,13 +1236,6 @@ public class Files.Directory : Object {
                     // Files removed from child folder item of parent_dir
                     gof.ensure_size ();
                     parent_dir.file_changed (gof);
-                }
-            } else {
-                foreach (unowned var loc in files) {
-                    var dir = cache_lookup (loc);
-                    if (dir != null) {
-                        dir.file_deleted (dir.file);
-                    }
                 }
             }
         }

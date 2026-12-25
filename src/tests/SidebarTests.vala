@@ -74,6 +74,14 @@ void test_bookmarks () {
     assert_true ("Rename;" in labels);
     assert_true ("Open in New Tab;" in labels);
 
+    /* The Menu key opens the menu too */
+    var focused = row ("projects");
+    focused.grab_focus ();
+    var menus = Gtk.Menu.get_for_attach_widget (focused).length ();
+    Harness.send_key (focused, Gdk.Key.Menu);
+    Harness.wait_until (() => Gtk.Menu.get_for_attach_widget (focused).length () > menus, "the menu of the key");
+    ((Gtk.Menu) Gtk.Menu.get_for_attach_widget (focused).last ().data).popdown ();
+
     /* Renaming changes the bookmark, not the folder */
     do_action (row ("projects"), "bookmark", "rename");
     var entry = Harness.find<Gtk.Entry> (row ("projects"));
@@ -212,12 +220,16 @@ void test_mount_without_volume () {
 
 void test_network_mount () {
     /* An administrator's window offers no network places */
+    var mount = new FakeMount ("files on server", File.new_for_uri ("sftp://server.invalid/"));
     if (Posix.getuid () == 0) {
         assert_null (row ("Entire Network"));
+        // Nor one that appears later
+        FakeMonitor.instance.add_mount (mount);
+        Harness.spin (300);
+        assert_null (row ("files on server (sftp)"));
         return;
     }
 
-    var mount = new FakeMount ("files on server", File.new_for_uri ("sftp://server.invalid/"));
     FakeMonitor.instance.add_mount (mount);
     var place = wait_row ("files on server (sftp)") as Sidebar.NetworkRow;
     assert_nonnull (place);

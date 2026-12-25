@@ -136,6 +136,11 @@ namespace Files.View.Chrome {
                 GLib.Source.remove (focus_timeout_id);
             }
             if (exit_navigate) {
+                // The list of results already took the focus from the bar, so losing it will not end the search
+                bread.hide_breadcrumbs = false; // Clears the term, while still in search mode
+                search_mode = false;
+                hide_placeholder ();
+                show_refresh_icon ();
                 escape ();
             } else {
                 bread.set_entry_text (bread.get_breadcrumbs_path (false));

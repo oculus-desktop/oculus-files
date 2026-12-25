@@ -352,8 +352,9 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
     }
 
     private void rename_file (Files.File file, string _new_name) {
-        /* Only rename if name actually changed */
-        original_name = file.info.get_name ();
+        /* Only rename if name actually changed. The name asked for last counts as the current one, so that
+         * losing the focus does not ask again while the file is still being renamed. */
+        var old_name = original_name;
 
         var new_name = _new_name.strip (); // Disallow leading and trailing space
 
@@ -367,7 +368,9 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
                         reset_entry_text (new_location.get_basename ());
                         goffile = Files.File.@get (new_location);
                         files.first ().data = goffile;
-                    } catch (Error e) {} // Warning dialog already shown
+                    } catch (Error e) { // Warning dialog already shown
+                        reset_entry_text (old_name);
+                    }
                 });
             }
         } else {

@@ -170,8 +170,9 @@ public class Sidebar.BookmarkRow : Gtk.ListBoxRow, SidebarItemInterface {
         add (event_box);
         show_all ();
 
+        // Not CAPTURE: GTK 3 runs the capture phase for keys on the window only, never on the focused row
         key_controller = new Gtk.EventControllerKey (this) {
-            propagation_phase = CAPTURE
+            propagation_phase = BUBBLE
         };
         key_controller.key_pressed.connect (on_key_press_event);
 

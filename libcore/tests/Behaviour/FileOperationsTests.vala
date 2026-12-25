@@ -397,11 +397,13 @@ void test_directory_hears_about_changes () {
     });
     dir.file_deleted.connect ((file) => deleted += file.basename);
 
+    assert_cmpuint (dir.displayed_files_count, CompareOperator.EQ, 0);
     var one = write (path, "one");
     Files.FileChanges.queue_file_added (one);
     Files.FileChanges.queue_file_changed (one);
     Files.FileChanges.consume_changes (true);
     wait_until (() => "one" in added);
+    assert_cmpuint (dir.displayed_files_count, CompareOperator.EQ, 1);
 
     var two = File.new_for_path (Path.build_filename (path, "two"));
     try {
@@ -418,6 +420,58 @@ void test_directory_hears_about_changes () {
     Files.FileChanges.queue_file_removed (two);
     Files.FileChanges.consume_changes (true);
     wait_until (() => "two" in deleted);
+    assert_cmpuint (dir.displayed_files_count, CompareOperator.EQ, 0);
+}
+
+Files.Directory load (string path) {
+    var dir = Files.Directory.from_gfile (File.new_for_path (path));
+    var loaded = false;
+    dir.done_loading.connect (() => loaded = true);
+    dir.init ();
+    wait_until (() => loaded);
+    return dir;
+}
+
+File create (string folder, string name) {
+    var file = File.new_build_filename (folder, name);
+    try {
+        file.create (FileCreateFlags.NONE);
+    } catch (Error e) {
+        error (e.message);
+    }
+
+    return file;
+}
+
+void test_changes_in_several_folders () {
+    var top = scratch ();
+    var first = scratch ();
+    var second = scratch ();
+    var middle = Path.build_filename (top, "middle");
+    var bottom = Path.build_filename (middle, "bottom");
+    if (DirUtils.create_with_parents (bottom, 0700) != 0) {
+        error ("Cannot make %s", bottom);
+    }
+
+    var first_dir = load (first);
+    var second_dir = load (second);
+    // Made in place: the monitors would ask after the temporary file of an atomic write, which is soon gone
+    Files.FileChanges.queue_file_added (create (first, "here"));
+    Files.FileChanges.queue_file_added (create (second, "there"));
+    Files.FileChanges.consume_changes (true);
+    assert_cmpuint (first_dir.displayed_files_count, CompareOperator.EQ, 1);
+    assert_cmpuint (second_dir.displayed_files_count, CompareOperator.EQ, 1);
+
+    // A shown folder hears that it has gone, when the folder above it is not shown but one further up is
+    var top_dir = load (top);
+    var bottom_dir = load (bottom);
+    var gone = false;
+    bottom_dir.file_deleted.connect ((file) => gone = gone || file == bottom_dir.file);
+    DirUtils.remove (bottom);
+    Files.FileChanges.queue_file_removed (File.new_for_path (bottom));
+    Files.FileChanges.consume_changes (true);
+    wait_until (() => gone);
+    assert_nonnull (top_dir);
 }
 
 int main (string[] args) {
@@ -442,6 +496,7 @@ int main (string[] args) {
     Test.add_func ("/operations/template", test_new_file_from_template);
     Test.add_func ("/operations/rename-undo", test_rename_undo);
     Test.add_func ("/operations/history", test_history_is_bounded_and_forgets_redo);
+    Test.add_func ("/operations/several-folders", test_changes_in_several_folders);
     Test.add_func ("/operations/directory-changes", test_directory_hears_about_changes);
     return Test.run ();
 }

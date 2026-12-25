@@ -73,6 +73,8 @@ void test_search_lists_matches () {
 
     key (Gdk.Key.Escape);
     Harness.wait_until (() => listed () == "", "the list closing");
+    assert_false (bar ().search_mode);
+    assert_false (bar ().hide_breadcrumbs);
 }
 
 void test_search_goes_to_result () {

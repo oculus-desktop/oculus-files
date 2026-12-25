@@ -239,8 +239,14 @@ void test_properties () {
 
     name.text = "gamma.txt";
     name.activate ();
+    /* Leaving the entry before the rename has finished does not rename the old file a second time */
+    code.grab_focus ();
     Harness.wait_until (() => Harness.exists (Path.build_filename (path, "gamma.txt")), "the rename");
     assert_false (Harness.exists (file));
+    var settled = false;
+    Timeout.add (500, () => { settled = true; return Source.REMOVE; });
+    Harness.wait_until (() => settled, "any second rename");
+    assert_null (Harness.find_toplevel (typeof (Granite.MessageDialog)));
     properties.destroy ();
 }
 

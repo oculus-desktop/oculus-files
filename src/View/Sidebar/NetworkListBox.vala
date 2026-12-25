@@ -154,9 +154,10 @@ public class Sidebar.NetworkListBox : Gtk.Box, Sidebar.SidebarListInterface {
     }
 
     private void bookmark_mount_if_not_shadowed (Mount mount) {
-        if (mount.is_shadowed ()) {
+        // Network operations fail for administrators, whose window hides this section
+        if (mount.is_shadowed () || Files.is_admin ()) {
             return;
-        };
+        }
 
         var scheme = Uri.parse_scheme (mount.get_root ().get_uri ());
 
