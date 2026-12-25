@@ -184,9 +184,6 @@ void conflict (int response, out File source, out File target) {
     var to = scratch ();
     source = write (from, "same.txt", "new contents");
     target = write (to, "same.txt", "old");
-    // The app has already read the files of the folders it shows
-    Files.File.get (source).query_update ();
-    Files.File.get (target).query_update ();
     expect_dialog (response);
     transfer (source, File.new_for_path (to), Gdk.DragAction.COPY);
     assert_cmpint (dialog_texts.length, CompareOperator.EQ, 1);
@@ -209,6 +206,21 @@ void test_conflict_cancel () {
     File source, target;
     conflict (Gtk.ResponseType.CANCEL, out source, out target);
     assert_cmpstr (read (target), CompareOperator.EQ, "old");
+}
+
+/* Closing the dialog before it has read the files must not leave it being filled in later */
+void test_conflict_closed_early () {
+    var from = scratch ();
+    var to = scratch ();
+    var source = write (from, "early.txt", "new contents");
+    var target = write (to, "early.txt", "old");
+
+    expect_dialog (Gtk.ResponseType.CANCEL);
+    var dialog = new Files.FileConflictDialog (window, source, target, File.new_for_path (to));
+    dialog.destroy ();
+    dialog = null;
+    wait_until (() => Files.File.get (source).info != null && Files.File.get (target).info != null);
+    spin (200);
 }
 
 void test_delete_asks_first () {
@@ -423,6 +435,7 @@ int main (string[] args) {
     Test.add_func ("/operations/conflict-replace", test_conflict_replace);
     Test.add_func ("/operations/conflict-skip", test_conflict_skip);
     Test.add_func ("/operations/conflict-cancel", test_conflict_cancel);
+    Test.add_func ("/operations/conflict-closed-early", test_conflict_closed_early);
     Test.add_func ("/operations/delete-confirm", test_delete_asks_first);
     Test.add_func ("/operations/delete-folder", test_delete_folder);
     Test.add_func ("/operations/new-folder-and-file", test_new_folder_and_file);

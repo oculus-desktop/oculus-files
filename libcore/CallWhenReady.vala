@@ -51,21 +51,20 @@ public class Files.CallWhenReady : Object {
         callwhenready_cache.prepend (this);
     }
 
+    /* The callback is not owned, so whoever it belongs to must cancel before going away */
+    public void cancel () {
+        f = null;
+    }
+
     private void file_ready (Files.File gof) {
         gof.update ();
     }
-
-    /**TODO** move this to Files.File */
-
-    private unowned string gio_default_attributes = "standard::is-hidden,standard::is-backup,standard::is-symlink," +
-    "standard::type,standard::name,standard::display-name,standard::fast-content-type,standard::size," +
-    "standard::symlink-target,access::*,time::*,owner::*,trash::*,unix::*,id::filesystem,thumbnail::*";
 
     private delegate void func_query_info (Files.File gof);
 
     private async void query_info_async (Files.File gof, func_query_info? fqi = null) {
         try {
-            gof.info = yield gof.location.query_info_async (gio_default_attributes,
+            gof.info = yield gof.location.query_info_async (Files.File.GIO_DEFAULT_ATTRIBUTES,
                                                             FileQueryInfoFlags.NONE,
                                                             Priority.DEFAULT);
             if (fqi != null) {

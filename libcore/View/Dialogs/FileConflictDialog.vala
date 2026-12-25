@@ -41,6 +41,7 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
     public Files.File dest_dir { private get; construct; }
 
     private string conflict_name;
+    private Files.CallWhenReady call_when_ready;
     private Gtk.Entry rename_entry;
     private Gtk.Button replace_button;
     private Gtk.Button keep_newest_button;
@@ -255,7 +256,8 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
         files.prepend (destination);
         files.prepend (dest_dir);
 
-        new Files.CallWhenReady (files, file_list_ready_cb);
+        call_when_ready = new Files.CallWhenReady (files, file_list_ready_cb);
+        destroy.connect (() => call_when_ready.cancel ());
     }
 
     private void file_list_ready_cb (GLib.List<Files.File> files) {
