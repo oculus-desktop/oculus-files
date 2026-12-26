@@ -130,6 +130,42 @@ void test_tabs () {
     Harness.spin ();
 }
 
+/* Closes the window with work still waiting in its views, then lets all of it come due */
+void close_window_now () {
+    window.quit ();
+    window = null;
+    Harness.spin (800);
+}
+
+void test_close_while_busy () {
+    foreach (var mode in new Files.ViewMode[] { Files.ViewMode.ICON, Files.ViewMode.LIST, Files.ViewMode.MILLER_COLUMNS }) {
+        foreach (var delay in new uint[] { 0, 150 }) {
+            window = new Files.View.Window (Harness.app);
+            window.open_tabs.begin ({ File.new_for_path (root) }, mode, false);
+            Harness.wait_until (() => window.tab_view.n_pages == 1, "the tab");
+            Harness.spin (delay);
+            close_window_now ();
+        }
+
+        foreach (var delay in new uint[] { 0, 120 }) {
+            open (root, mode);
+            select (root, { "alpha.txt" });
+            view_action ("selection", "rename");
+            Harness.spin (delay);
+            close_window_now ();
+        }
+
+        foreach (var delay in new uint[] { 30 }) {
+            open (root, mode);
+            Harness.write (root, "gamma%u.txt".printf (delay), "g");
+            Harness.spin (delay);
+            close_window_now ();
+            Harness.write (root, "delta%u.txt".printf (delay), "d");
+            Harness.spin (400);
+        }
+    }
+}
+
 /* A folder of each case's own to open */
 void make_project () {
     root = Harness.scratch ("project");
@@ -144,6 +180,7 @@ void main_window_tests () {
     Harness.add (suite, "navigation", test_navigation, make_project);
     Harness.add (suite, "view-modes", test_view_modes, make_project);
     Harness.add (suite, "tabs", test_tabs, make_project);
+    Harness.add (suite, "close-while-busy", test_close_while_busy, make_project);
     TestSuite.get_root ().add_suite ((owned) suite);
 }
 
