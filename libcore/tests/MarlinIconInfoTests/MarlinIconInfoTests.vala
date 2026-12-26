@@ -64,9 +64,9 @@ void goffile_icon_update_test () {
     assert_nonnull (file);
     stderr.printf ("\n\rquery update file %s\n\r", file.uri);
     file.query_update ();
-    assert_null (file.pix);
+    assert_null (file.paintable);
     file.update_icon (128, 1);
-    assert_nonnull (file.pix);
+    assert_nonnull (file.paintable);
     assert_cmpint (file.pix_size, CompareOperator.EQ, 128);
     file.update_icon (32, 1);
     assert_cmpint (file.pix_size, CompareOperator.EQ, 32);
@@ -77,11 +77,11 @@ void themed_cache_and_ref_test () {
     Files.File file = Files.File.get_by_uri (test_file_path);
     assert_nonnull (file);
     file.query_update ();
-    /* file.pix might exist if tests run while Files instance also recently runn and displayed test image */
-    file.pix = null;
+    /* file.paintable might exist if tests run while Files instance also recently runn and displayed test image */
+    file.paintable = null;
     file.update_icon (128, 1);
-    assert_nonnull (file.pix);
-    assert_cmpuint (file.pix.ref_count, CompareOperator.EQ, 1); //themed icons are not cached
+    assert_nonnull (file.paintable);
+    assert_cmpuint (Files.IconInfo.loadable_icon_cache_info (), CompareOperator.EQ, 0); // GTK keeps themed icons itself
 
     file.update_icon (32, 1);
 }
@@ -89,16 +89,16 @@ void themed_cache_and_ref_test () {
 void loadable_cache_and_ref_test_local () {
     string test_file_path = Path.build_filename (Config.TESTDATA_DIR, "images", "testimage.jpg");
     Files.File file = Files.File.get_by_uri (test_file_path);
-    /* file.pix might exist if tests run while Files instance was recently run and displayed test image */
-    file.pix = null;
+    /* file.paintable might exist if tests run while Files instance was recently run and displayed test image */
+    file.paintable = null;
     file.is_remote = false;
     file.query_update ();
     file.thumbstate = Files.File.ThumbState.READY;
     /* We need to provide our own thumbnail and path for CI */
     file.thumbnail_path = Path.build_filename (Config.TESTDATA_DIR, "images", "testimage.jpg.thumb.png");
     file.update_icon (128, 1);
-    assert_nonnull (file.pix);
-    assert_cmpuint (file.pix.ref_count, CompareOperator.EQ, 1); //Local thumbnails not cached
+    assert_nonnull (file.paintable);
+    assert_cmpuint (file.paintable.ref_count, CompareOperator.EQ, 1); //Local thumbnails not cached
 
     file.update_icon (32, 1);
 }
@@ -106,16 +106,16 @@ void loadable_cache_and_ref_test_local () {
 void loadable_cache_and_ref_test_remote () {
     string test_file_path = Path.build_filename (Config.TESTDATA_DIR, "images", "testimage.jpg");
     Files.File file = Files.File.get_by_uri (test_file_path);
-    /* file.pix might exist if tests run while Files instance was recently run and displayed test image */
-    file.pix = null;
+    /* file.paintable might exist if tests run while Files instance was recently run and displayed test image */
+    file.paintable = null;
     file.is_remote = true;
     file.query_update ();
     file.thumbstate = Files.File.ThumbState.READY;
     /* We need to provide our own thumbnail and path for CI */
     file.thumbnail_path = Path.build_filename (Config.TESTDATA_DIR, "images", "testimage.jpg.thumb.png");
     file.update_icon (128, 1);
-    assert_nonnull (file.pix);
-    assert_cmpuint (file.pix.ref_count, CompareOperator.EQ, 2); //Remote thumbnail is cached so an extra ref
+    assert_nonnull (file.paintable);
+    assert_cmpuint (file.paintable.ref_count, CompareOperator.EQ, 2); //Remote thumbnail is cached so an extra ref
     assert_cmpuint (Files.IconInfo.loadable_icon_cache_info (), CompareOperator.EQ, 1);
 
     file.update_icon (32, 1);
@@ -133,7 +133,7 @@ void loadable_cache_and_ref_test_remote () {
     });
     loop.run ();
 
-     file.pix = null;
+     file.paintable = null;
 
     loop = new MainLoop ();
     Timeout.add (REAP_TIME_MSEC * 12, () => {
@@ -147,6 +147,9 @@ void loadable_cache_and_ref_test_remote () {
 
 int main (string[] args) {
     Test.init (ref args);
+    if (!Gtk.init_check ()) {
+        return 77; // Icons need a display
+    }
 
     add_icon_info_tests ();
 

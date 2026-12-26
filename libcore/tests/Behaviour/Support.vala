@@ -31,7 +31,7 @@ namespace TestSupport {
         }
         Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", bus.get_bus_address (), true);
 
-        if (!Gtk.init_check (ref args)) {
+        if (!Gtk.init_check ()) {
             bus.stop ();
             return false;
         }
