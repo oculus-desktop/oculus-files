@@ -19,8 +19,8 @@ for v in 3.0 4.0; do
         [ $v = 4.0 ] && [ $dark = 1 ] && printf 'gtk-interface-color-scheme=dark\n'
     } > "$XDG_CONFIG_HOME/gtk-$v/settings.ini"
 done
-# GTK 3 takes the dark variant of a theme from here
-if [ $dark = 1 ] && [ -e "$STAGE/gtk3" ]; then export GTK_THEME=$theme:dark; fi
+# The dark variant of the theme
+if [ $dark = 1 ]; then export GTK_THEME=$theme:dark ADW_DEBUG_COLOR_SCHEME=prefer-dark; fi
 
 # The bookmarks a new account has
 for dir in DESKTOP:Desktop DOCUMENTS:Documents DOWNLOAD:Downloads MUSIC:Music PICTURES:Pictures PUBLICSHARE:Public \
@@ -34,6 +34,7 @@ cat > "$XDG_CONFIG_HOME/glib-2.0/settings/keyfile" <<EOF
 font-name='Inter 9'
 document-font-name='Open Sans 10'
 gtk-theme='$theme'
+color-scheme='$([ $dark = 1 ] && echo prefer-dark || echo default)'
 icon-theme='elementary'
 enable-animations=false
 cursor-blink=false

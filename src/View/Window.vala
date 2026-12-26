@@ -215,7 +215,7 @@ public class Files.View.Window : Gtk.ApplicationWindow, Files.View.ViewHost {
             popover = Files.Stubs.create_app_menu (),
             tooltip_text = _("Menu")
         };
-        menu_button.add_css_class ("flat");
+        menu_button.has_frame = false;
 
         headerbar = new Gtk.HeaderBar () {
             title_widget = location_bar
