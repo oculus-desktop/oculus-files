@@ -1331,6 +1331,8 @@ public class Files.View.Window : Gtk.ApplicationWindow, Files.View.ViewHost {
         if (current_container != null) { /* Can happen during restore */
             title = current_container.tab_name; /* Not actually visible on elementaryos */
             sidebar.sync_uri (uri);
+            /* Columns open folders without loading the slot anew */
+            location_bar.set_display_path (uri);
         }
     }
 
