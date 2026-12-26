@@ -60,5 +60,5 @@ int main (string[] args) {
     Test.add_func ("/pixbuf/lighten", test_lighten);
     Test.add_func ("/pixbuf/darken", test_darken);
     Test.add_func ("/pixbuf/lucent", test_lucent);
-    return Test.run ();
+    return TestSupport.run ();
 }

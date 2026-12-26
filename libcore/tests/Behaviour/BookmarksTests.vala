@@ -106,7 +106,9 @@ int main (string[] args) {
     }
 
     bookmarks_path = Path.build_filename (Environment.get_user_config_dir (), "gtk-3.0", "bookmarks");
-    Test.add_func ("/bookmarks/list", test_load_edit_and_save);
-    Test.add_func ("/bookmarks/bookmark", test_bookmark);
-    return Test.run ();
+    var suite = new TestSuite ("bookmarks");
+    add (suite, "list", test_load_edit_and_save);
+    add (suite, "bookmark", test_bookmark);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return TestSupport.run ();
 }

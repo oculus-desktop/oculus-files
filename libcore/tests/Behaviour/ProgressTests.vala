@@ -79,5 +79,5 @@ int main (string[] args) {
 
     Test.add_func ("/progress/info", test_progress_is_reported_and_finishes_once);
     Test.add_func ("/progress/format-time", test_format_time);
-    return Test.run ();
+    return TestSupport.run ();
 }

@@ -372,6 +372,14 @@ void confirm (string label) {
     Harness.wait_until (() => Harness.find_toplevel (typeof (Gtk.Dialog)) == null, "the dialog to close");
 }
 
+void make_views () {
+    root = folder ("views");
+}
+
+void remove_templates () {
+    Harness.remove_tree (File.new_for_path (Path.build_filename (Environment.get_home_dir (), "Templates")));
+}
+
 int main (string[] args) {
     unowned string[] unowned_args = args;
     if (!Harness.setup (ref unowned_args)) {
@@ -379,18 +387,19 @@ int main (string[] args) {
     }
 
     Harness.start_application ();
-    root = folder ("views");
-    Test.add_func ("/view/selection", test_selection);
-    Test.add_func ("/view/hidden-files", test_hidden_files);
-    Test.add_func ("/view/empty-folder", test_empty_folder);
-    Test.add_func ("/view/outside-changes", test_outside_changes);
-    Test.add_func ("/view/reload", test_reload);
-    Test.add_func ("/view/folder-deleted", test_folder_deleted);
-    Test.add_func ("/view/zoom", test_zoom);
-    Test.add_func ("/view/sorting", test_sorting);
-    Test.add_func ("/view/copy-paste", test_copy_paste);
-    Test.add_func ("/view/new-and-rename", test_new_and_rename);
-    Test.add_func ("/view/templates", test_templates);
-    Test.add_func ("/view/delete", test_delete);
-    return Test.run ();
+    var suite = new TestSuite ("view");
+    Harness.add (suite, "selection", test_selection, make_views, remove_templates);
+    Harness.add (suite, "hidden-files", test_hidden_files, make_views, remove_templates);
+    Harness.add (suite, "empty-folder", test_empty_folder, make_views, remove_templates);
+    Harness.add (suite, "outside-changes", test_outside_changes, make_views, remove_templates);
+    Harness.add (suite, "reload", test_reload, make_views, remove_templates);
+    Harness.add (suite, "folder-deleted", test_folder_deleted, make_views, remove_templates);
+    Harness.add (suite, "zoom", test_zoom, make_views, remove_templates);
+    Harness.add (suite, "sorting", test_sorting, make_views, remove_templates);
+    Harness.add (suite, "copy-paste", test_copy_paste, make_views, remove_templates);
+    Harness.add (suite, "new-and-rename", test_new_and_rename, make_views, remove_templates);
+    Harness.add (suite, "templates", test_templates, make_views, remove_templates);
+    Harness.add (suite, "delete", test_delete, make_views, remove_templates);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Harness.run ();
 }

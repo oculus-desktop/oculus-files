@@ -473,6 +473,14 @@ void test_dialog_actions () {
     assert_cmpuint (reply.response, CompareOperator.EQ, 1);
 }
 
+/* A folder of each case's own to choose from */
+void make_chosen () {
+    root = Harness.scratch ("chosen");
+    Harness.write (root, "alpha.txt", "alpha");
+    Harness.write (root, "beta.log", "beta");
+    Harness.mkdir (root, "sub");
+}
+
 int main (string[] args) {
     unowned string[] unowned_args = args;
     if (!Harness.setup (ref unowned_args)) {
@@ -480,10 +488,6 @@ int main (string[] args) {
     }
 
     Harness.start_application ();
-    root = Harness.scratch ("chosen");
-    Harness.write (root, "alpha.txt", "alpha");
-    Harness.write (root, "beta.log", "beta");
-    Harness.mkdir (root, "sub");
     try {
         bus = Bus.get_sync (BusType.SESSION);
         bus.register_object ("/org/freedesktop/portal/desktop", new Files.FileChooserPortal (bus));
@@ -491,15 +495,17 @@ int main (string[] args) {
         error (e.message);
     }
 
-    Test.add_func ("/chooser/open", test_open);
-    Test.add_func ("/chooser/open-multiple-read-only", test_open_multiple_read_only);
-    Test.add_func ("/chooser/open-into-folder", test_open_into_folder);
-    Test.add_func ("/chooser/select-folder", test_select_folder);
-    Test.add_func ("/chooser/filters-and-choices", test_filters_and_choices);
-    Test.add_func ("/chooser/save", test_save);
-    Test.add_func ("/chooser/save-over-existing", test_save_over_existing);
-    Test.add_func ("/chooser/save-files", test_save_files);
-    Test.add_func ("/chooser/closing", test_closing);
-    Test.add_func ("/chooser/actions", test_dialog_actions);
-    return Test.run ();
+    var suite = new TestSuite ("chooser");
+    Harness.add (suite, "open", test_open, make_chosen);
+    Harness.add (suite, "open-multiple-read-only", test_open_multiple_read_only, make_chosen);
+    Harness.add (suite, "open-into-folder", test_open_into_folder, make_chosen);
+    Harness.add (suite, "select-folder", test_select_folder, make_chosen);
+    Harness.add (suite, "filters-and-choices", test_filters_and_choices, make_chosen);
+    Harness.add (suite, "save", test_save, make_chosen);
+    Harness.add (suite, "save-over-existing", test_save_over_existing, make_chosen);
+    Harness.add (suite, "save-files", test_save_files, make_chosen);
+    Harness.add (suite, "closing", test_closing, make_chosen);
+    Harness.add (suite, "actions", test_dialog_actions, make_chosen);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Harness.run ();
 }

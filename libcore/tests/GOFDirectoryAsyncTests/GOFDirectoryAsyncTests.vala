@@ -19,49 +19,59 @@
 ***/
 
 namespace Files.DirectoryTest {
+private GenericArray<LoadFolderCase> cases;
+
 void add_gof_directory_async_tests () {
     /* loading */
-    Test.add_func ("/FilesDirectory/load_non_existent_local", () => {
-        run_load_folder_test (load_non_existent_local_test);
-    });
-    Test.add_func ("/FilesDirectory/load_empty_local", () => {
-        run_load_folder_test (load_empty_local_test);
-    });
-    Test.add_func ("/FilesDirectory/load_populated_local", () => {
-        run_load_folder_test (load_populated_local_test);
-    });
-    Test.add_func ("/FilesDirectory/load_cached_local", () => {
-        run_load_folder_test (load_cached_local_test);
-    });
-    Test.add_func ("/FilesDirectory/reload_populated_local", () => {
-        run_load_folder_test (reload_populated_local_test);
-    });
-    Test.add_func ("/FilesDirectory/dir_cache_lookup", () => {
-        run_load_folder_test (dir_cache_lookup_test);
-    });
-    Test.add_func ("/FilesDirectory/dir_cache_lookup2", () => {
-        run_load_folder_test (dir_cache_lookup2_test);
-    });
-    Test.add_func ("/FilesDirectory/empty_cache", () => {
-        empty_cache_test ();
-    });
+    cases = new GenericArray<LoadFolderCase> ();
+    var suite = new TestSuite ("FilesDirectory");
+    add_load_folder_case (suite, "load_non_existent_local", load_non_existent_local_test);
+    add_load_folder_case (suite, "load_empty_local", load_empty_local_test);
+    add_load_folder_case (suite, "load_populated_local", load_populated_local_test);
+    add_load_folder_case (suite, "load_cached_local", load_cached_local_test);
+    add_load_folder_case (suite, "reload_populated_local", reload_populated_local_test);
+    add_load_folder_case (suite, "dir_cache_lookup", dir_cache_lookup_test);
+    add_load_folder_case (suite, "dir_cache_lookup2", dir_cache_lookup2_test);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    Test.add_func ("/FilesDirectory/empty_cache", empty_cache_test);
 }
 
+[CCode (has_target = false)]
 delegate Directory LoadFolderTest (string path, MainLoop loop);
-void run_load_folder_test (LoadFolderTest test) {
-    var loop = new GLib.MainLoop ();
-    string test_dir_path = "/tmp/marlin-test-" + get_real_time ().to_string ();
 
-    var dir = test (test_dir_path, loop);
-    dir.allow_user_interaction = false;
+/* A path of the case's own to make a folder at, removed once the case is done with it */
+class LoadFolderCase {
+    private LoadFolderTest test;
+    private string test_dir_path;
 
-    assert_cmpint (dir.state, CompareOperator.EQ, Directory.State.NOT_LOADED);
+    public LoadFolderCase (LoadFolderTest test) {
+        this.test = test;
+    }
 
-    dir.init ();
-    loop.run ();
+    public void set_up (void* fixture) {
+        test_dir_path = "/tmp/marlin-test-" + get_real_time ().to_string ();
+    }
 
-    /* Tear down test folder*/
-    tear_down_folder (test_dir_path);
+    public void run (void* fixture) {
+        var loop = new GLib.MainLoop ();
+        var dir = test (test_dir_path, loop);
+        dir.allow_user_interaction = false;
+
+        assert_cmpint (dir.state, CompareOperator.EQ, Directory.State.NOT_LOADED);
+
+        dir.init ();
+        loop.run ();
+    }
+
+    public void tear_down (void* fixture) {
+        tear_down_folder (test_dir_path);
+    }
+}
+
+void add_load_folder_case (TestSuite suite, string name, LoadFolderTest test) {
+    var load_case = new LoadFolderCase (test);
+    cases.add (load_case);
+    suite.add (new TestCase (name, load_case.set_up, load_case.run, load_case.tear_down));
 }
 
 /*** Test functions ***/

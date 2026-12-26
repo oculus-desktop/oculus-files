@@ -2,6 +2,8 @@
 string root;
 FakeDrive stick_drive;
 FakeVolume stick;
+uint tailscale_name = 0;
+uint tailscale_object = 0;
 
 Sidebar.SidebarWindow sidebar () {
     return Harness.find<Sidebar.SidebarWindow> (Common.window);
@@ -261,8 +263,8 @@ void test_tailscale () {
     try {
         var bus = Bus.get_sync (BusType.SESSION);
         var service = new FakeTailscale ();
-        bus.register_object ("/com/oculusdesktop/Tailscale1", service);
-        Bus.own_name_on_connection (bus, "com.oculusdesktop.tailscale", BusNameOwnerFlags.NONE);
+        tailscale_object = bus.register_object ("/com/oculusdesktop/Tailscale1", service);
+        tailscale_name = Bus.own_name_on_connection (bus, "com.oculusdesktop.tailscale", BusNameOwnerFlags.NONE);
 
         /* Only the peers that are on are offered */
         var peer = wait_row ("laptop (Tailscale)");
@@ -323,14 +325,8 @@ void test_sections () {
     assert_true (Common.window.get_focus ().is_ancestor (sidebar ()));
 }
 
-int main (string[] args) {
-    unowned string[] unowned_args = args;
-    var monitor = FakeMonitor.install ();
-    if (!Harness.setup (ref unowned_args)) {
-        return 77;
-    }
-
-    assert_nonnull (monitor);
+/* A window over a folder of each case's own, with one unmounted stick plugged in */
+void open_places () {
     root = Harness.scratch ("places");
     Harness.mkdir (root, "projects");
     stick_drive = new FakeDrive ("Kingston");
@@ -340,20 +336,53 @@ int main (string[] args) {
     FakeMonitor.instance.drives.add (stick_drive);
     FakeMonitor.instance.volumes.add (stick);
 
-    Harness.start_application ();
     Common.open (root, Files.ViewMode.ICON);
     /* The bookmarks are read in the background, and the sidebar is filled a moment later */
     Harness.wait_until (() => row ("Home") != null, "the sidebar");
     Harness.spin (1000);
+}
 
-    Test.add_func ("/sidebar/bookmarks", test_bookmarks);
-    Test.add_func ("/sidebar/bookmark-order", test_bookmark_order);
-    Test.add_func ("/sidebar/open-in-tab", test_open_in_tab);
-    Test.add_func ("/sidebar/volume", test_volume);
-    Test.add_func ("/sidebar/mount-without-volume", test_mount_without_volume);
-    Test.add_func ("/sidebar/network-mount", test_network_mount);
-    Test.add_func ("/sidebar/tailscale", test_tailscale);
-    Test.add_func ("/sidebar/plugin-items", test_plugin_items);
-    Test.add_func ("/sidebar/sections", test_sections);
-    return Test.run ();
+/* Unplugs what the case's monitor still has, and takes the fake Tailscale off the bus */
+void remove_places () {
+    unowned var devices = FakeMonitor.instance;
+    devices.mounts.remove_range (0, devices.mounts.length);
+    devices.volumes.remove_range (0, devices.volumes.length);
+    devices.drives.remove_range (0, devices.drives.length);
+    if (tailscale_name != 0) {
+        Bus.unown_name (tailscale_name);
+        tailscale_name = 0;
+    }
+
+    if (tailscale_object != 0) {
+        try {
+            Bus.get_sync (BusType.SESSION).unregister_object (tailscale_object);
+        } catch (IOError e) {
+            error (e.message);
+        }
+
+        tailscale_object = 0;
+    }
+}
+
+int main (string[] args) {
+    unowned string[] unowned_args = args;
+    var monitor = FakeMonitor.install ();
+    if (!Harness.setup (ref unowned_args)) {
+        return 77;
+    }
+
+    assert_nonnull (monitor);
+    Harness.start_application ();
+    var suite = new TestSuite ("sidebar");
+    Harness.add (suite, "bookmarks", test_bookmarks, open_places, remove_places);
+    Harness.add (suite, "bookmark-order", test_bookmark_order, open_places, remove_places);
+    Harness.add (suite, "open-in-tab", test_open_in_tab, open_places, remove_places);
+    Harness.add (suite, "volume", test_volume, open_places, remove_places);
+    Harness.add (suite, "mount-without-volume", test_mount_without_volume, open_places, remove_places);
+    Harness.add (suite, "network-mount", test_network_mount, open_places, remove_places);
+    Harness.add (suite, "tailscale", test_tailscale, open_places, remove_places);
+    Harness.add (suite, "plugin-items", test_plugin_items, open_places, remove_places);
+    Harness.add (suite, "sections", test_sections, open_places, remove_places);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Harness.run ();
 }

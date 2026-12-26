@@ -20,9 +20,42 @@
 
 void add_icon_info_tests () {
     Test.add_func ("/MarlinIconInfo/goffile_icon_update", goffile_icon_update_test);
-    Test.add_func ("/MarlinIconInfo/themed_cache_and_ref", themed_cache_and_ref_test);
-    Test.add_func ("/MarlinIconInfo/loadable_cache_and_ref_local", loadable_cache_and_ref_test_local);
-    Test.add_func ("/MarlinIconInfo/loadable_cache_and_ref_remote", loadable_cache_and_ref_test_remote);
+    var suite = new TestSuite ("MarlinIconInfo");
+    themed_case = new CacheCase (themed_cache_and_ref_test);
+    suite.add (new TestCase ("themed_cache_and_ref", themed_case.set_up, themed_case.run, themed_case.tear_down));
+    local_case = new CacheCase (loadable_cache_and_ref_test_local);
+    suite.add (new TestCase ("loadable_cache_and_ref_local", local_case.set_up, local_case.run, local_case.tear_down));
+    remote_case = new CacheCase (loadable_cache_and_ref_test_remote);
+    suite.add (new TestCase ("loadable_cache_and_ref_remote", remote_case.set_up, remote_case.run, remote_case.tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
+}
+
+const uint REAP_TIME_MSEC = 20; //Must be higher than 10.
+
+CacheCase themed_case;
+CacheCase local_case;
+CacheCase remote_case;
+
+/* Empty icon caches with a short reap time, emptied again afterwards */
+class CacheCase {
+    private TestFunc body;
+
+    public CacheCase (owned TestFunc body) {
+        this.body = (owned) body;
+    }
+
+    public void set_up (void* fixture) {
+        Files.IconInfo.clear_caches ();
+        Files.IconInfo.set_reap_time (REAP_TIME_MSEC);
+    }
+
+    public void run (void* fixture) {
+        body ();
+    }
+
+    public void tear_down (void* fixture) {
+        Files.IconInfo.clear_caches ();
+    }
 }
 
 void goffile_icon_update_test () {
@@ -40,10 +73,6 @@ void goffile_icon_update_test () {
 }
 
 void themed_cache_and_ref_test () {
-    Files.IconInfo.clear_caches ();
-    uint reap_time_msec = 20; //Must be higher than 10.
-    Files.IconInfo.set_reap_time (reap_time_msec);
-
     string test_file_path = Path.build_filename (Config.TESTDATA_DIR, "images", "testimage.png");
     Files.File file = Files.File.get_by_uri (test_file_path);
     assert_nonnull (file);
@@ -58,10 +87,6 @@ void themed_cache_and_ref_test () {
 }
 
 void loadable_cache_and_ref_test_local () {
-    Files.IconInfo.clear_caches ();
-    uint reap_time_msec = 20; //Must be higher than 10.
-    Files.IconInfo.set_reap_time (reap_time_msec);
-
     string test_file_path = Path.build_filename (Config.TESTDATA_DIR, "images", "testimage.jpg");
     Files.File file = Files.File.get_by_uri (test_file_path);
     /* file.pix might exist if tests run while Files instance was recently run and displayed test image */
@@ -79,10 +104,6 @@ void loadable_cache_and_ref_test_local () {
 }
 
 void loadable_cache_and_ref_test_remote () {
-    Files.IconInfo.clear_caches ();
-    uint reap_time_msec = 20; //Must be higher than 10.
-    Files.IconInfo.set_reap_time (reap_time_msec);
-
     string test_file_path = Path.build_filename (Config.TESTDATA_DIR, "images", "testimage.jpg");
     Files.File file = Files.File.get_by_uri (test_file_path);
     /* file.pix might exist if tests run while Files instance was recently run and displayed test image */
@@ -102,9 +123,9 @@ void loadable_cache_and_ref_test_remote () {
     /* A new cache entry is made for different size */
     assert_cmpuint (Files.IconInfo.loadable_icon_cache_info (), CompareOperator.EQ, 2);
 
-    /* IconInfo should remain in case for 6 * reap_time_msec */
+    /* IconInfo should remain in case for 6 * REAP_TIME_MSEC */
     var loop = new MainLoop ();
-    Timeout.add (reap_time_msec * 2, () => {
+    Timeout.add (REAP_TIME_MSEC * 2, () => {
         /* Icons should NOT be reaped yet */
         assert_cmpuint (Files.IconInfo.loadable_icon_cache_info (), CompareOperator.EQ, 1);
         loop.quit ();
@@ -115,7 +136,7 @@ void loadable_cache_and_ref_test_remote () {
      file.pix = null;
 
     loop = new MainLoop ();
-    Timeout.add (reap_time_msec * 12, () => {
+    Timeout.add (REAP_TIME_MSEC * 12, () => {
         /* Icon should be reaped by now */
         assert_cmpuint (Files.IconInfo.loadable_icon_cache_info (), CompareOperator.EQ, 0);
         loop.quit ();

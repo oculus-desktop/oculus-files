@@ -158,9 +158,11 @@ int main (string[] args) {
         return 77;
     }
 
-    Test.add_func ("/list-model/sort", test_rows_sort_and_leave);
-    Test.add_func ("/list-model/columns", test_columns);
-    Test.add_func ("/list-model/filter", test_filter_hides_files);
-    Test.add_func ("/list-model/subfolder", test_subfolder_loads_and_unloads);
-    return Test.run ();
+    var suite = new TestSuite ("list-model");
+    add (suite, "sort", test_rows_sort_and_leave);
+    add (suite, "columns", test_columns);
+    add (suite, "filter", test_filter_hides_files);
+    add (suite, "subfolder", test_subfolder_loads_and_unloads);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return TestSupport.run ();
 }

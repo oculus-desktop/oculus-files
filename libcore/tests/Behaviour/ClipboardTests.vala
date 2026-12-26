@@ -87,8 +87,10 @@ int main (string[] args) {
         return 77;
     }
 
-    Test.add_func ("/clipboard/copy", test_copy_and_paste);
-    Test.add_func ("/clipboard/cut", test_cut_and_paste);
-    Test.add_func ("/clipboard/link", test_link_and_destroyed_file);
-    return Test.run ();
+    var suite = new TestSuite ("clipboard");
+    add (suite, "copy", test_copy_and_paste);
+    add (suite, "cut", test_cut_and_paste);
+    add (suite, "link", test_link_and_destroyed_file);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return TestSupport.run ();
 }

@@ -360,6 +360,10 @@ void test_bulk_rename () {
     }
 }
 
+void make_menus () {
+    root = Harness.scratch ("menus");
+}
+
 int main (string[] args) {
     unowned string[] unowned_args = args;
     if (!Harness.setup (ref unowned_args)) {
@@ -367,14 +371,14 @@ int main (string[] args) {
     }
 
     Harness.start_application ();
-    root = Harness.scratch ("menus");
-
-    Test.add_func ("/menu/contents", test_menu_contents);
-    Test.add_func ("/menu/copy-and-paste", test_copy_and_paste_from_menu);
-    Test.add_func ("/menu/keyboard-clipboard", test_keyboard_clipboard);
-    Test.add_func ("/menu/keyboard-navigation", test_keyboard_navigation);
-    Test.add_func ("/menu/properties", test_properties);
-    Test.add_func ("/menu/properties-of-several", test_properties_of_several);
-    Test.add_func ("/menu/bulk-rename", test_bulk_rename);
-    return Test.run ();
+    var suite = new TestSuite ("menu");
+    Harness.add (suite, "contents", test_menu_contents, make_menus);
+    Harness.add (suite, "copy-and-paste", test_copy_and_paste_from_menu, make_menus);
+    Harness.add (suite, "keyboard-clipboard", test_keyboard_clipboard, make_menus);
+    Harness.add (suite, "keyboard-navigation", test_keyboard_navigation, make_menus);
+    Harness.add (suite, "properties", test_properties, make_menus);
+    Harness.add (suite, "properties-of-several", test_properties_of_several, make_menus);
+    Harness.add (suite, "bulk-rename", test_bulk_rename, make_menus);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Harness.run ();
 }

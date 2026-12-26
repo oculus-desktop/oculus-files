@@ -152,5 +152,5 @@ int main (string[] args) {
     Test.add_func ("/command-line/quit-with-nothing-running", test_quit_with_nothing_running);
     Test.add_func ("/command-line/opens-locations", test_opens_locations);
     Test.add_func ("/command-line/serves-dialogs", test_serves_dialogs);
-    return Test.run ();
+    return Harness.run ();
 }

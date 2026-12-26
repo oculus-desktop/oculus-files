@@ -1,4 +1,4 @@
-/* The thumbnailer client against a fake tumbler on the private session bus. */
+/* The thumbnailer client against a fake tumbler on the test's own bus. */
 using TestSupport;
 
 [DBus (name = "org.freedesktop.thumbnails.Thumbnailer1")]
@@ -120,27 +120,12 @@ void test_thumbnail_states () {
 }
 
 int main (string[] args) {
-    // A bus of our own, so that a real thumbnailer on the person's session is never involved
-    if (Environment.find_program_in_path ("dbus-daemon") == null) {
-        return 77;
-    }
-
-    var bus = new TestDBus (TestDBusFlags.NONE);
-    var display = Environment.get_variable ("DISPLAY"); // up () unsets it
-    bus.up ();
-    if (display != null) {
-        Environment.set_variable ("DISPLAY", display, true);
-    }
-
+    // setup () gives a bus of our own, so that a real thumbnailer on the person's session is never involved
     if (!setup (ref args)) {
-        bus.stop ();
         return 77;
     }
 
     start_fake ();
     Test.add_func ("/thumbnailer/states", test_thumbnail_states);
-    var result = Test.run ();
-    // Not down (), which waits for the shared connection to be released by the service thread
-    bus.stop ();
-    Process.exit (result); // disposing of the TestDBus would wait half a minute
+    Process.exit (TestSupport.run ()); // without waiting for the fake's thread
 }

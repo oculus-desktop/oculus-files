@@ -26,8 +26,41 @@ void add_gof_file_tests () {
     Test.add_func ("/GOFFile/new_existing_local_folder", existing_local_folder_test);
     Test.add_func ("/GOFFile/gof_file_cache", gof_file_cache_test);
     Test.add_func ("/GOFFile/new_non_existent_local", new_non_existent_local_test);
-    Test.add_func ("/GOFFile/new_hidden_local", new_hidden_local_test);
-    Test.add_func ("/GOFFile/new_symlink_local", new_symlink_local_test);
+    var suite = new TestSuite ("GOFFile");
+    hidden_case = new FolderCase (new_hidden_local_test);
+    suite.add (new TestCase ("new_hidden_local", hidden_case.set_up, hidden_case.run, hidden_case.tear_down));
+    symlink_case = new FolderCase (new_symlink_local_test);
+    suite.add (new TestCase ("new_symlink_local", symlink_case.set_up, symlink_case.run, symlink_case.tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
+}
+
+FolderCase hidden_case;
+FolderCase symlink_case;
+
+[CCode (has_target = false)]
+delegate void FolderTest (string parent_path);
+
+/* A folder of the case's own, removed afterwards */
+class FolderCase {
+    private FolderTest test;
+    private string parent_path;
+
+    public FolderCase (FolderTest test) {
+        this.test = test;
+    }
+
+    public void set_up (void* fixture) {
+        parent_path = Path.build_filename ("/", "tmp", "marlin-test" + get_real_time ().to_string ());
+        Posix.system ("mkdir " + parent_path);
+    }
+
+    public void run (void* fixture) {
+        test (parent_path);
+    }
+
+    public void tear_down (void* fixture) {
+        Posix.system ("rm -rf " + parent_path);
+    }
 }
 
 void existing_local_folder_test () {
@@ -109,12 +142,10 @@ void new_non_existent_local_test () {
     assert_false (file.exists); /* is_mounted and is_connected undefined if !exists */
 }
 
-void new_hidden_local_test () {
+void new_hidden_local_test (string parent_path) {
     string basename = ".hidden_test";
-    string parent_path = Path.build_filename ("/", "tmp", "marlin-test" + get_real_time ().to_string ());
     string path = Path.build_filename (parent_path, basename);
 
-    Posix.system ("mkdir " + parent_path);
     Posix.system ("touch " + path);
 
     Files.File? file = Files.File.get_by_commandline_arg (path);
@@ -134,18 +165,14 @@ void new_hidden_local_test () {
     assert_false (file.is_directory);
     assert_true (file.is_hidden);
     assert_cmpint64 ((int64) file.size, CompareOperator.EQ, 0);
-
-    Posix.system ("rm -rf " + parent_path);
 }
 
-void new_symlink_local_test () {
+void new_symlink_local_test (string parent_path) {
     string basename = "target";
     string linkname = "link";
-    string parent_path = Path.build_filename ("/", "tmp", "marlin-test" + get_real_time ().to_string ());
     string path = Path.build_filename (parent_path, basename);
     string link_path = Path.build_filename (parent_path, linkname);
 
-    Posix.system ("mkdir " + parent_path);
     Posix.system ("touch " + path);
     Posix.system ("ln -s " + path + " " + link_path);
 
@@ -160,8 +187,6 @@ void new_symlink_local_test () {
     assert_true (file.is_symlink ());
     assert_false (file.is_directory);
     assert_false (file.is_hidden);
-
-    Posix.system ("rm -rf " + parent_path);
 }
 
 int main (string[] args) {

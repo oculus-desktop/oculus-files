@@ -148,13 +148,8 @@ void test_breadcrumb_click () {
     assert_true (deep.has_prefix (Common.here ()));
 }
 
-int main (string[] args) {
-    unowned string[] unowned_args = args;
-    if (!Harness.setup (ref unowned_args)) {
-        return 77;
-    }
-
-    Harness.start_application ();
+/* A window on a folder of each case's own, with things to find below it */
+void open_searched () {
     root = Harness.scratch ("searched");
     Harness.write (root, "zebra.txt");
     Harness.write (root, "nothing-here");
@@ -164,12 +159,22 @@ int main (string[] args) {
     Harness.mkdir (deep, "zebra-pen");
     Common.open (root, Files.ViewMode.LIST);
     Harness.spin (500);
+}
 
-    Test.add_func ("/pathbar/search-lists-matches", test_search_lists_matches);
-    Test.add_func ("/pathbar/search-goes-to-result", test_search_goes_to_result);
-    Test.add_func ("/pathbar/search-selects-a-file", test_search_selects_a_file);
-    Test.add_func ("/pathbar/search-finds-nothing", test_search_finds_nothing);
-    Test.add_func ("/pathbar/type-a-path", test_type_a_path);
-    Test.add_func ("/pathbar/breadcrumb-click", test_breadcrumb_click);
-    return Test.run ();
+int main (string[] args) {
+    unowned string[] unowned_args = args;
+    if (!Harness.setup (ref unowned_args)) {
+        return 77;
+    }
+
+    Harness.start_application ();
+    var suite = new TestSuite ("pathbar");
+    Harness.add (suite, "search-lists-matches", test_search_lists_matches, open_searched);
+    Harness.add (suite, "search-goes-to-result", test_search_goes_to_result, open_searched);
+    Harness.add (suite, "search-selects-a-file", test_search_selects_a_file, open_searched);
+    Harness.add (suite, "search-finds-nothing", test_search_finds_nothing, open_searched);
+    Harness.add (suite, "type-a-path", test_type_a_path, open_searched);
+    Harness.add (suite, "breadcrumb-click", test_breadcrumb_click, open_searched);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Harness.run ();
 }

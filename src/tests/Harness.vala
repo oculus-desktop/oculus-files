@@ -1,13 +1,27 @@
-/* Shared by the program tests: a registered application, scratch folders, waiting, and finding widgets. */
+/* Shared by the program tests: a bus of the test's own, a registered application, cases that clean up after
+ * themselves, scratch folders, waiting, and finding widgets. */
 namespace Harness {
     public Files.Application app;
+    /* Never released: disposing of a TestDBus waits half a minute for the shared connection */
+    private TestDBus? bus;
+    private GenericArray<string>? scratched;
+    private GenericArray<Case>? cases;
 
-    /* Returns false when there is no display, so the caller can skip */
+    /* Returns false when there is no display or no dbus-daemon, so the caller can skip */
     public bool setup (ref unowned string[] args) {
         Test.init (ref args);
         Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR);
         Test.log_set_fatal_handler (() => { return false; });
+        /* A subprocess of a case stays on the bus of the process that started it */
+        if (!Test.subprocess () && !start_bus ()) {
+            return false;
+        }
+
         if (!Gtk.init_check (ref args)) {
+            if (bus != null) {
+                bus.stop ();
+            }
+
             return false;
         }
 
@@ -22,6 +36,126 @@ namespace Harness {
         DirUtils.create_with_parents (Path.build_filename (home, ".local", "share"), 0700);
         DirUtils.create_with_parents (Path.build_filename (home, ".config"), 0700);
         return true;
+    }
+
+    /* Up before GTK starts, as the bus's watcher must not inherit its drivers */
+    private bool start_bus () {
+        if (Environment.find_program_in_path ("dbus-daemon") == null) {
+            return false;
+        }
+
+        /* up () clears the display */
+        var display = Environment.get_variable ("DISPLAY");
+        var wayland = Environment.get_variable ("WAYLAND_DISPLAY");
+        bus = new TestDBus (TestDBusFlags.NONE);
+        bus.up ();
+        if (display != null) {
+            Environment.set_variable ("DISPLAY", display, true);
+        }
+        if (wayland != null) {
+            Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
+        }
+        Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", bus.get_bus_address (), true);
+        return true;
+    }
+
+    public int run () {
+        var result = Test.run ();
+        if (bus != null) {
+            /* Stopping the bus closes the shared connection, which must not end the process first */
+            try {
+                Bus.get_sync (BusType.SESSION).exit_on_close = false;
+            } catch (IOError e) {
+                error (e.message);
+            }
+
+            bus.stop ();
+        }
+
+        return result;
+    }
+
+    private class Case {
+        private TestFunc? before;
+        private TestFunc body;
+        private TestFunc? after;
+
+        public Case (owned TestFunc body, owned TestFunc? before, owned TestFunc? after) {
+            this.body = (owned) body;
+            this.before = (owned) before;
+            this.after = (owned) after;
+        }
+
+        public void set_up (void* fixture) {
+            scratched = new GenericArray<string> ();
+            if (before != null) {
+                before ();
+            }
+        }
+
+        public void run (void* fixture) {
+            body ();
+        }
+
+        public void tear_down (void* fixture) {
+            close_window ();
+
+            if (after != null) {
+                after ();
+            }
+
+            reset_settings ();
+            for (uint i = 0; i < scratched.length; i++) {
+                remove_tree (File.new_for_path (scratched[i]));
+            }
+
+            scratched = null;
+        }
+    }
+
+    /* A case with a fixture: `before` builds what it starts with; afterwards the window, bookmarks, settings and
+     * scratch folders made for it are gone */
+    public void add (TestSuite suite, string name, owned TestFunc body, owned TestFunc? before = null,
+                     owned TestFunc? after = null) {
+        if (cases == null) {
+            cases = new GenericArray<Case> ();
+        }
+
+        var test_case = new Case ((owned) body, (owned) before, (owned) after);
+        cases.add (test_case);
+        suite.add (new TestCase (name, test_case.set_up, test_case.run, test_case.tear_down));
+    }
+
+    private void close_window () {
+        if (Common.window == null) {
+            return;
+        }
+
+        var bookmarks = Files.BookmarkList.get_instance ();
+        var uris = new GenericArray<string> ();
+        foreach (unowned var bookmark in bookmarks.list) {
+            uris.add (bookmark.uri);
+        }
+
+        for (uint i = 0; i < uris.length; i++) {
+            bookmarks.delete_items_with_uri (uris[i]);
+        }
+
+        /* Let the views' delayed updates (up to half a second) run before closing: some of them read the window and
+         * the slot after they are gone, and crash */
+        spin (1000);
+        Common.window.quit ();
+        Common.window = null;
+        spin (300);
+    }
+
+    private void reset_settings () {
+        foreach (unowned var id in new string[] { "preferences", "icon-view", "list-view", "column-view", "file-chooser" }) {
+            var settings = new Settings ("io.elementary.files." + id);
+            foreach (unowned var key in settings.settings_schema.list_keys ()) {
+                settings.reset (key);
+            }
+        }
     }
 
     public void start_application () {
@@ -57,6 +191,10 @@ namespace Harness {
     public string scratch (string name = "files-test") {
         try {
             var dir = DirUtils.make_tmp ("XXXXXX");
+            if (scratched != null) {
+                scratched.add (dir);
+            }
+
             var named = Path.build_filename (dir, name);
             DirUtils.create (named, 0700);
             return named;

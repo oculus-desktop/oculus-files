@@ -55,5 +55,5 @@ int main (string[] args) {
     Test.add_func ("/enums/window-state", test_window_state_names);
     Test.add_func ("/enums/undo-labels", test_undo_labels);
     Test.add_func ("/enums/delete-without-confirm", test_delete_without_confirm);
-    return Test.run ();
+    return TestSupport.run ();
 }

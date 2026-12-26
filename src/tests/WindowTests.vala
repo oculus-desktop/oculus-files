@@ -19,6 +19,7 @@ void test_opens_folder () {
 }
 
 void test_navigation () {
+    open (root, Files.ViewMode.ICON);
     var sub = Path.build_filename (root, "sub");
     window.uri_path_change_request (File.new_for_path (sub).get_uri ());
     Harness.wait_until (() => here () == sub, "sub folder");
@@ -56,6 +57,7 @@ void test_navigation () {
 }
 
 void test_view_modes () {
+    open (root, Files.ViewMode.ICON);
     Files.ViewMode[] modes = { Files.ViewMode.LIST, Files.ViewMode.MILLER_COLUMNS, Files.ViewMode.ICON };
     foreach (var mode in modes) {
         act ("view-mode", new Variant.uint32 (mode));
@@ -69,6 +71,7 @@ void test_view_modes () {
 }
 
 void test_tabs () {
+    open (root, Files.ViewMode.ICON);
     act ("tab", new Variant.string ("NEW"));
     Harness.wait_until (() => window.tab_view.n_pages == 2, "a new tab");
     wait_loaded ();
@@ -127,11 +130,21 @@ void test_tabs () {
     Harness.spin ();
 }
 
-void main_window_tests (string[] args) {
-    Test.add_func ("/window/opens-folder", test_opens_folder);
-    Test.add_func ("/window/navigation", test_navigation);
-    Test.add_func ("/window/view-modes", test_view_modes);
-    Test.add_func ("/window/tabs", test_tabs);
+/* A folder of each case's own to open */
+void make_project () {
+    root = Harness.scratch ("project");
+    Harness.write (root, "alpha.txt", "alpha");
+    Harness.write (root, "beta.txt", "beta");
+    Harness.mkdir (root, "sub");
+}
+
+void main_window_tests () {
+    var suite = new TestSuite ("window");
+    Harness.add (suite, "opens-folder", test_opens_folder, make_project);
+    Harness.add (suite, "navigation", test_navigation, make_project);
+    Harness.add (suite, "view-modes", test_view_modes, make_project);
+    Harness.add (suite, "tabs", test_tabs, make_project);
+    TestSuite.get_root ().add_suite ((owned) suite);
 }
 
 int main (string[] args) {
@@ -141,10 +154,6 @@ int main (string[] args) {
     }
 
     Harness.start_application ();
-    root = Harness.scratch ("project");
-    Harness.write (root, "alpha.txt", "alpha");
-    Harness.write (root, "beta.txt", "beta");
-    Harness.mkdir (root, "sub");
-    main_window_tests (args);
-    return Test.run ();
+    main_window_tests ();
+    return Harness.run ();
 }
