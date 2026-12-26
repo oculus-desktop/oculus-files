@@ -82,36 +82,40 @@ void test_quit_with_nothing_running () {
     Test.trap_assert_passed ();
 }
 
+const int N_FOLDERS = 48;
+
 void test_opens_locations () {
     if (Test.subprocess ()) {
         as_allowed_user ();
         var folder = Harness.scratch ("opened");
-        Harness.mkdir (folder, "first");
-        Harness.mkdir (folder, "second");
+        /* Enough that their details do not arrive in the order they were asked for */
+        string[] args = { "--new-window" };
+        for (int i = 0; i < N_FOLDERS; i++) {
+            args += "folder-%02d".printf (i);
+            Harness.mkdir (folder, args[i + 1]);
+        }
+
         Environment.set_current_dir (folder);
         var app = new Files.Application ();
         /* Relative to the folder the program was started in */
         quit_when (app, () => {
             var window = app.active_window as Files.View.Window;
-            if (window == null || window.tab_view.n_pages < 2) {
+            if (window == null || window.tab_view.n_pages < N_FOLDERS) {
                 return false;
             }
 
-            var tabs = new GenericArray<string> ();
             for (int i = 0; i < window.tab_view.n_pages; i++) {
                 var tab = (Files.View.ViewContainer) window.tab_view.get_nth_page (i).child;
                 if (tab.location == null || tab.is_loading) {
                     return false;
                 }
 
-                tabs.add (tab.location.get_path ());
+                assert_cmpstr (tab.location.get_path (), CompareOperator.EQ, Path.build_filename (folder, args[i + 1]));
             }
 
-            assert_cmpstr (tabs[0], CompareOperator.EQ, Path.build_filename (folder, "first"));
-            assert_cmpstr (tabs[1], CompareOperator.EQ, Path.build_filename (folder, "second"));
             return true;
         });
-        assert_cmpint (run (app, { "--new-window", "first", "second" }), CompareOperator.EQ, 0);
+        assert_cmpint (run (app, args), CompareOperator.EQ, 0);
         return;
     }
 

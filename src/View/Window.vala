@@ -532,8 +532,9 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
         } else {
             /* Open tabs at each requested location */
             /* As files may be derived from commandline, we use a new sanitized one */
+            /* One at a time: each tab waits to learn about its location, and those answers can come back in any order */
             foreach (var file in files) {
-                add_tab.begin (get_file_from_uri (file.get_uri ()), mode, ignore_duplicate);
+                yield add_tab (get_file_from_uri (file.get_uri ()), mode, ignore_duplicate);
             }
         }
     }
