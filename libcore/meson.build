@@ -28,7 +28,6 @@ pantheon_files_core_vala_files = files(
     'FileUtils.vala',
     'IconInfo.vala',
     'ListModel.vala',
-    'PixbufUtils.vala',
     'Preferences.vala',
     'PluginManager.vala',
     'Plugin.vala',
@@ -50,8 +49,6 @@ pantheon_files_core_vala_files = files(
     'FileOperations/MountUtils.vala',
 
     'Interfaces/SidebarInterface.vala',
-    'Interfaces/LocatableInterface.vala',
-    'Interfaces/NavigatableInterface.vala',
     'Interfaces/SearchableInterface.vala',
     'Interfaces/SidebarListInterface.vala',
     'Interfaces/SidebarItemInterface.vala',
@@ -61,22 +58,12 @@ pantheon_files_core_vala_files = files(
     'View/Dialogs/FileConflictDialog.vala',
     'View/Dialogs/StockDialogs.vala',
 
-    'View/HeaderBar/BasicBreadcrumbsEntry.vala',
-    'View/HeaderBar/BasicLocationBar.vala',
-    'View/HeaderBar/BreadcrumbElement.vala',
-    'View/HeaderBar/BreadcrumbIconList.vala',
     'View/HeaderBar/ButtonWithMenu.vala',
     'View/HeaderBar/ViewSwitcher.vala',
     'View/HeaderBar/Browser.vala',
-    'View/Renderers/EmblemRenderer.vala',
-    'View/Renderers/IconRenderer.vala',
-    'View/Renderers/TextRenderer.vala',
     'View/Sidebar/Bookmark.vala',
     'View/Sidebar/BookmarkList.vala',
-    'View/Sidebar/SidebarPluginItem.vala',
-    'View/Widgets/AbstractEditableLabel.vala',
-    'View/Widgets/MultiLineEditableLabel.vala',
-    'View/Widgets/SingleLineEditableLabel.vala'
+    'View/Sidebar/SidebarPluginItem.vala'
 )
 
 pantheon_files_core_c_files = files(
@@ -103,7 +90,7 @@ pantheon_files_core_library = shared_library(
     dependencies : [ pantheon_files_core_deps, pantheon_file_core_c_dep ],
     install: true,
     install_dir: [true, join_paths(get_option('prefix'), get_option('includedir'), pantheon_files_core_name), true],
-    version: '7.3.3',
+    version: '8.0.0',
 )
 
 install_headers(

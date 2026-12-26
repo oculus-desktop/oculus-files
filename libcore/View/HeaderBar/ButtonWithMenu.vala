@@ -16,70 +16,85 @@
 public class Files.View.Chrome.ButtonWithMenu : Gtk.ToggleButton {
     public signal void slow_press ();
 
-    private Gtk.Menu gtk_menu;
+    private Gtk.PopoverMenu popover;
 
-    public Menu menu {
+    public MenuModel menu {
         set {
-            gtk_menu.bind_model (value, null, false);
+            popover.menu_model = value;
         }
     }
 
     public ButtonWithMenu (string icon_name) {
-        image = new Gtk.Image.from_icon_name (icon_name, Gtk.IconSize.LARGE_TOOLBAR);
+        Object (icon_name: icon_name);
     }
 
     construct {
-        use_underline = true;
-
-        gtk_menu = new Gtk.Menu ();
-        gtk_menu.attach_to_widget (this, null);
-        gtk_menu.deactivate.connect ( () => {
-            active = false;
-        });
-
-        mnemonic_activate.connect (on_mnemonic_activate);
-
-        var press_gesture = new Gtk.GestureMultiPress (this) {
-            button = Gdk.BUTTON_PRIMARY
+        popover = new Gtk.PopoverMenu.from_model (null) {
+            has_arrow = false,
+            halign = Gtk.Align.START
         };
-        press_gesture.released.connect (() => {
-            slow_press ();
-            press_gesture.set_state (CLAIMED);
-        });
+        popover.set_parent (this);
+        popover.closed.connect (on_closed);
 
-        var secondary_click_gesture = new Gtk.GestureMultiPress (this) {
+        // Claimed before the button's own gesture, which would toggle it
+        var press_gesture = new Gtk.GestureClick () {
+            button = Gdk.BUTTON_PRIMARY,
+            propagation_phase = Gtk.PropagationPhase.CAPTURE
+        };
+        press_gesture.released.connect (on_released);
+        add_controller (press_gesture);
+
+        var secondary_click_gesture = new Gtk.GestureClick () {
             button = Gdk.BUTTON_SECONDARY
         };
-        secondary_click_gesture.pressed.connect (() => {
-            popup_menu ();
-            secondary_click_gesture.set_state (CLAIMED);
-        });
+        secondary_click_gesture.pressed.connect (on_secondary_pressed);
+        add_controller (secondary_click_gesture);
 
-        var long_press_gesture = new Gtk.GestureLongPress (this);
-
-        long_press_gesture.pressed.connect (() => {
-            popup_menu ();
-            long_press_gesture.set_state (CLAIMED);
-        });
+        var long_press_gesture = new Gtk.GestureLongPress () {
+            propagation_phase = Gtk.PropagationPhase.CAPTURE
+        };
+        long_press_gesture.pressed.connect (on_long_pressed);
+        add_controller (long_press_gesture);
     }
 
-    private bool on_mnemonic_activate (bool group_cycling) {
-        /* ToggleButton always grabs focus away from the editor,
-         * so reimplement Widget's version, which only grabs the
-         * focus if we are group cycling.
-         */
-        if (!group_cycling) {
-            activate ();
-        } else if (can_focus) {
-            grab_focus ();
+    public override void size_allocate (int width, int height, int baseline) {
+        base.size_allocate (width, height, baseline);
+        popover.present ();
+    }
+
+    public override void dispose () {
+        if (popover != null) {
+            popover.unparent ();
+            popover = null;
         }
 
-        return true;
+        base.dispose ();
     }
 
-    protected new void popup_menu () {
+    private void on_closed () {
+        active = false;
+    }
+
+    private void on_released (Gtk.GestureClick gesture, int n_press, double x, double y) {
+        if (contains (x, y)) {
+            slow_press ();
+        }
+
+        gesture.set_state (Gtk.EventSequenceState.CLAIMED);
+    }
+
+    private void on_secondary_pressed (Gtk.GestureClick gesture, int n_press, double x, double y) {
+        popup_menu ();
+        gesture.set_state (Gtk.EventSequenceState.CLAIMED);
+    }
+
+    private void on_long_pressed (Gtk.GestureLongPress gesture, double x, double y) {
+        popup_menu ();
+        gesture.set_state (Gtk.EventSequenceState.CLAIMED);
+    }
+
+    private void popup_menu () {
         active = true;
-        gtk_menu.popup_at_widget (this, SOUTH_WEST, NORTH_WEST, Gtk.get_current_event ());
-        gtk_menu.select_first (false);
+        popover.popup ();
     }
 }

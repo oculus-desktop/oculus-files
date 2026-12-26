@@ -30,15 +30,12 @@ public class Files.PluginManager : Object {
     bool update_queued = false;
     bool is_admin = false;
 
-    public Gee.List<Gtk.Widget> menuitem_references { get; private set; }
-
     private string[] plugin_dirs;
 
     public PluginManager (string plugin_dir, uint user_id) {
         is_admin = (user_id == 0);
         plugin_hash = new Gee.HashMap<string,Plugins.Base> ();
         names = new Gee.ArrayList<string> ();
-        menuitem_references = new Gee.LinkedList<Gtk.Widget> ();
         plugin_dirs = new string[0];
 
         /* An empty plugin_dir means no plugins */
@@ -175,13 +172,8 @@ public class Files.PluginManager : Object {
         }
     }
 
-    public void hook_context_menu (Gtk.Menu menu, List<Files.File> files) {
-        foreach (var menu_item in menuitem_references) {
-            menu_item.parent.remove (menu_item);
-        }
-
-        menuitem_references.clear ();
-
+    /* Each plugin adds what it offers for these files to a menu that is being built */
+    public void hook_context_menu (Files.PluginMenu menu, List<Files.File> files) {
         foreach (var plugin in plugin_hash.values) {
             plugin.context_menu (menu, files);
         }

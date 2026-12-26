@@ -77,7 +77,10 @@ public class PF.ConnectServerDialog : Granite.Dialog {
     private Gtk.Revealer port_revealer;
     private Gtk.Revealer remember_revealer;
     private Gtk.Entry share_entry;
-    private Gtk.ComboBox type_combobox;
+    private Gtk.DropDown type_dropdown;
+    // The methods gvfs can do, in the order the drop-down lists them
+    private int[] supported_methods = {};
+    private SourceFunc? verified = null;
     private Gtk.Entry folder_entry;
     private Granite.ValidatedEntry domain_entry;
     private Granite.ValidatedEntry user_entry;
@@ -106,8 +109,8 @@ public class PF.ConnectServerDialog : Granite.Dialog {
             message_type = Gtk.MessageType.INFO,
             revealed = false
         };
-        info_bar.get_style_context ().add_class (Gtk.STYLE_CLASS_FRAME);
-        info_bar.get_content_area ().add (info_label);
+        info_bar.add_css_class ("frame");
+        info_bar.add_child (info_label);
 
         var server_header_label = new Granite.HeaderLabel (_("Server Details"));
 
@@ -133,8 +136,8 @@ public class PF.ConnectServerDialog : Granite.Dialog {
         var port_box = new Gtk.Box (HORIZONTAL, 6) {
             margin_start = 6
         };
-        port_box.add (port_label);
-        port_box.add (port_spinbutton);
+        port_box.append (port_label);
+        port_box.append (port_spinbutton);
 
         port_revealer = new Gtk.Revealer () {
             child = port_box,
@@ -142,16 +145,20 @@ public class PF.ConnectServerDialog : Granite.Dialog {
         };
 
         var server_port_box = new Gtk.Box (HORIZONTAL, 0);
-        server_port_box.add (server_entry);
-        server_port_box.add (port_revealer);
+        server_port_box.append (server_entry);
+        server_port_box.append (port_revealer);
 
-        var type_store = new Gtk.ListStore (2, typeof (MethodInfo), typeof (string));
+        var type_names = new Gtk.StringList (null);
+        /* skip methods that don't have corresponding gvfs uri schemes */
+        unowned string[] supported_schemes = GLib.Vfs.get_default ().get_supported_uri_schemes ();
+        for (int i = 0; i < methods.length; i++) {
+            if (methods[i].scheme in supported_schemes) {
+                supported_methods += i;
+                type_names.append (methods[i].description);
+            }
+        }
 
-        type_combobox = new Gtk.ComboBox.with_model (type_store);
-
-        var renderer = new Gtk.CellRendererText ();
-        type_combobox.pack_start (renderer, true);
-        type_combobox.add_attribute (renderer, "text", 1);
+        type_dropdown = new Gtk.DropDown (type_names, null);
 
         var type_label = new Gtk.Label (_("Type:")) {
             xalign = 1
@@ -206,18 +213,14 @@ public class PF.ConnectServerDialog : Granite.Dialog {
         cancel_button = new Gtk.Button.with_label (_("Cancel"));
         cancel_button.clicked.connect (on_cancel_clicked);
 
-        connect_button = new Gtk.Button.with_label (_("Connect")) {
-             can_default = true,
-             no_show_all = true
-         };
-        connect_button.get_style_context ().add_class (Gtk.STYLE_CLASS_SUGGESTED_ACTION);
+        connect_button = new Gtk.Button.with_label (_("Connect"));
+        connect_button.add_css_class ("suggested-action");
         connect_button.clicked.connect (on_connect_clicked);
 
         continue_button = new Gtk.Button.with_label (_("Continue")) {
-            can_default = true,
-            no_show_all = true
+            visible = false
         };
-        continue_button.get_style_context ().add_class (Gtk.STYLE_CLASS_SUGGESTED_ACTION);
+        continue_button.add_css_class ("suggested-action");
         continue_button.clicked.connect (on_continue_clicked);
 
         var button_box = new Gtk.Box (HORIZONTAL, 6) {
@@ -225,9 +228,9 @@ public class PF.ConnectServerDialog : Granite.Dialog {
             homogeneous = true,
             margin_top = 24
         };
-        button_box.add (cancel_button);
-        button_box.add (connect_button);
-        button_box.add (continue_button);
+        button_box.append (cancel_button);
+        button_box.append (connect_button);
+        button_box.append (continue_button);
 
         var grid = new Gtk.Grid () {
             row_spacing = 6,
@@ -240,7 +243,7 @@ public class PF.ConnectServerDialog : Granite.Dialog {
         grid.attach (server_header_label, 0, 1, 2, 1);
 
         grid.attach (type_label, 0, 2);
-        grid.attach (type_combobox, 1, 2);
+        grid.attach (type_dropdown, 1, 2);
         grid.attach (server_label, 0, 3);
         grid.attach (server_port_box, 1, 3);
 
@@ -260,8 +263,9 @@ public class PF.ConnectServerDialog : Granite.Dialog {
 
         grid.attach (remember_revealer, 1, 10);
 
-        var connecting_spinner = new Gtk.Spinner ();
-        connecting_spinner.start ();
+        var connecting_spinner = new Gtk.Spinner () {
+            spinning = true
+        };
 
         var connecting_label = new Gtk.Label (_("Connecting…"));
 
@@ -269,8 +273,8 @@ public class PF.ConnectServerDialog : Granite.Dialog {
             halign = CENTER,
             valign = CENTER
         };
-        connecting_box.add (connecting_label);
-        connecting_box.add (connecting_spinner);
+        connecting_box.append (connecting_label);
+        connecting_box.append (connecting_spinner);
 
         stack = new Gtk.Stack () {
             transition_type = Gtk.StackTransitionType.SLIDE_LEFT_RIGHT
@@ -280,50 +284,50 @@ public class PF.ConnectServerDialog : Granite.Dialog {
         stack.add_named (connecting_box, "connecting");
 
         var content_area = get_content_area ();
-        content_area.border_width = 0;
         content_area.margin_end = content_area.margin_start = 12;
         content_area.margin_bottom = 2;
-        content_area.add (stack);
-        content_area.add (button_box);
-        content_area.show_all ();
+        content_area.append (stack);
+        content_area.append (button_box);
 
         default_width = 400;
 
-        /* skip methods that don't have corresponding gvfs uri schemes */
-        unowned string[] supported_schemes = GLib.Vfs.get_default ().get_supported_uri_schemes ();
-        foreach (var method in methods) {
-            if (!(method.scheme in supported_schemes)) {
-                continue;
-            }
+        type_dropdown.notify["selected"].connect (type_changed);
+        type_changed ();
 
-            Gtk.TreeIter iter;
-            type_store.append (out iter);
-            type_store.set (iter, 0, method, 1, method.description);
+        server_entry.changed.connect (on_server_changed);
+        user_entry.changed.connect (on_user_changed);
+        domain_entry.changed.connect (on_domain_changed);
+        password_entry.changed.connect (on_password_changed);
+    }
+
+    private void on_server_changed () {
+        server_entry.is_valid = server_entry.text.length > 3;
+        set_button_sensitivity ();
+    }
+
+    private void on_user_changed () {
+        user_entry.is_valid = user_entry.text.length > 0;
+        set_button_sensitivity ();
+    }
+
+    private void on_domain_changed () {
+        domain_entry.is_valid = domain_entry.text.length > 0;
+        set_button_sensitivity ();
+    }
+
+    private void on_password_changed () {
+        password_entry.is_valid = password_entry.text.length > 0 || !needs_password;
+        remember_revealer.set_reveal_child (password_entry.text.length > 0);
+        set_button_sensitivity ();
+    }
+
+    private unowned MethodInfo? selected_method () {
+        var selected = type_dropdown.selected;
+        if (selected >= supported_methods.length) {
+            return null;
         }
 
-        type_combobox.changed.connect (() => type_changed ());
-        type_combobox.active = 0;
-
-        server_entry.changed.connect (() => {
-            server_entry.is_valid = server_entry.text.length > 3;
-            set_button_sensitivity ();
-        });
-
-        user_entry.changed.connect (() => {
-            user_entry.is_valid = user_entry.text.length > 0;
-            set_button_sensitivity ();
-        });
-
-        domain_entry.changed.connect (() => {
-            domain_entry.is_valid = domain_entry.text.length > 0;
-            set_button_sensitivity ();
-        });
-
-        password_entry.changed.connect (() => {
-            password_entry.is_valid = password_entry.text.length > 0 || !needs_password;
-            remember_revealer.set_reveal_child (password_entry.text.length > 0);
-            set_button_sensitivity ();
-        });
+        return methods[supported_methods[selected]];
     }
 
     private void set_button_sensitivity () {
@@ -332,14 +336,12 @@ public class PF.ConnectServerDialog : Granite.Dialog {
     }
 
     private void type_changed () {
-        Gtk.TreeIter iter;
-        if (!type_combobox.get_active_iter (out iter)) {
+        unowned var method_info = selected_method ();
+        if (method_info == null) {
             critical ("Error with GVFS");
+            return;
         }
 
-        Value val;
-        type_combobox.get_model ().get_value (iter, 0, out val);
-        MethodInfo* method_info = (MethodInfo*)val.get_boxed ();
         port_revealer.reveal_child = WidgetsFlag.PORT in method_info.flags;
         port_spinbutton.value = method_info.port;
         share_entry.visible = WidgetsFlag.SHARE in method_info.flags;
@@ -362,25 +364,29 @@ public class PF.ConnectServerDialog : Granite.Dialog {
         connect_button.visible = true;
         continue_button.visible = false;
         connect_button.sensitive = valid_entries ();
-        connect_button.grab_default ();
+        set_default_widget (connect_button);
     }
 
-    private void verify_details () {
-        var loop = new MainLoop ();
-        continue_button.set_data ("loop", loop);
-        type_combobox.sensitive = false;
+    /* Waits until the Continue button is used, or the dialog is cancelled */
+    private async void verify_details () {
+        verified = verify_details.callback;
+        type_dropdown.sensitive = false;
         info_bar.message_type = Gtk.MessageType.WARNING;
         info_label.label = _("Please verify your user details.");
         connect_button.visible = false;
 
         continue_button.visible = true;
         continue_button.sensitive = false; /* something has to change */
-        continue_button.grab_default ();
+        set_default_widget (continue_button);
 
         show_info ();
-        loop.run ();
-        continue_button.set_data ("loop", null);
+        yield;
         show_connect_button ();
+    }
+
+    private void finish_verifying () {
+        Idle.add ((owned) verified);
+        verified = null;
     }
 
     private void show_info () {
@@ -404,14 +410,11 @@ public class PF.ConnectServerDialog : Granite.Dialog {
     }
 
     private async void connect_to_server () {
-        Gtk.TreeIter iter;
-        if (!type_combobox.get_active_iter (out iter)) {
+        unowned var method_info = selected_method ();
+        if (method_info == null) {
             return;
         }
 
-        Value val;
-        type_combobox.get_model ().get_value (iter, 0, out val);
-        MethodInfo* method_info = (MethodInfo*)val.get_boxed ();
         var scheme = method_info.scheme + "://";
         var server = server_entry.text.replace (scheme, "");
         string user;
@@ -534,7 +537,7 @@ public class PF.ConnectServerDialog : Granite.Dialog {
             remember_checkbutton.active = false;
         }
 
-        verify_details (); /* This blocks current main loop until continue button clicked/activated */
+        yield verify_details (); /* Until the continue button is clicked or activated */
 
         if (mount_cancellable.is_cancelled ()) {
             return false; /* ABORT */
@@ -571,10 +574,9 @@ public class PF.ConnectServerDialog : Granite.Dialog {
     }
 
     private void on_cancel_clicked () {
-        void* loop = continue_button.get_data ("loop");
-        if (loop != null) {
-            type_combobox.sensitive = true;
-            ((MainLoop)loop).quit ();
+        if (verified != null) {
+            type_dropdown.sensitive = true;
+            finish_verifying ();
         }
 
         if (mount_cancellable != null && !mount_cancellable.is_cancelled ()) {
@@ -585,11 +587,10 @@ public class PF.ConnectServerDialog : Granite.Dialog {
     }
 
     private void on_continue_clicked () {
-        void* loop = continue_button.get_data ("loop");
-        if (loop != null) {
-            ((MainLoop)loop).quit ();
+        if (verified != null) {
+            finish_verifying ();
         } else {
-            critical ("unexpected continue button click without associated mainloop");
+            critical ("unexpected continue button click with nothing to verify");
         }
     }
 

@@ -26,21 +26,12 @@
 
 namespace Files {
     public class ClipboardManager : GLib.Object {
-        private enum ClipboardTarget {
-            GNOME_COPIED_FILES,
-            PNG_IMAGE,
-            UTF8_STRING
-        }
+        private const string COPIED_FILES = "x-special/gnome-copied-files";
 
         private static GLib.Quark marlin_clipboard_manager_quark;
-        private static Gdk.Atom x_special_gnome_copied_files;
-        private const Gtk.TargetEntry[] CLIPBOARD_TARGETS = {
-            {"x-special/gnome-copied-files", 0, ClipboardTarget.GNOME_COPIED_FILES},
-            {"image/png", 0, ClipboardTarget.PNG_IMAGE},
-            {"UTF8_STRING", 0, ClipboardTarget.UTF8_STRING}
-        };
 
-        private Gtk.Clipboard clipboard;
+        private unowned Gdk.Clipboard clipboard;
+        private ClipboardContent? content = null; // What was last put on the clipboard from here
         private GLib.List<Files.File> files = null;
         private bool files_cutted = false;
         public bool files_linked {get; private set; default = false;}
@@ -53,14 +44,12 @@ namespace Files {
 
         static construct {
             marlin_clipboard_manager_quark = GLib.Quark.from_string ("marlin-clipboard-manager");
-            x_special_gnome_copied_files = Gdk.Atom.intern_static_string ("x-special/gnome-copied-files");
         }
 
-        private ClipboardManager (Gtk.Clipboard _clipboard) {
+        private ClipboardManager (Gdk.Clipboard _clipboard) {
             clipboard = _clipboard;
-            clipboard.set_qdata (marlin_clipboard_manager_quark, this);
-
-            clipboard.owner_change.connect (owner_changed);
+            clipboard.changed.connect (owner_changed);
+            can_paste = clipboard.get_formats ().contain_mime_type (COPIED_FILES);
         }
 
         public static ClipboardManager? get_for_display (Gdk.Display? display = Gdk.Display.get_default ()) {
@@ -69,26 +58,24 @@ namespace Files {
                 assert_not_reached ();
             }
 
-            var clipboard = Gtk.Clipboard.get_for_display (display, Gdk.SELECTION_CLIPBOARD);
-            ClipboardManager? manager = clipboard.get_qdata (marlin_clipboard_manager_quark);
-
-            if (manager != null) {
-                return manager;
-            } else {
-                return new ClipboardManager (clipboard);
+            unowned var clipboard = display.get_clipboard ();
+            unowned ClipboardManager? existing = clipboard.get_qdata<ClipboardManager> (marlin_clipboard_manager_quark);
+            if (existing != null) {
+                return existing;
             }
-        }
 
-        ~ClipboardManager () {
-            release_pending_files ();
-            clipboard.owner_change.disconnect (owner_changed);
+            var manager = new ClipboardManager (clipboard);
+            // The clipboard keeps its manager for as long as it lives
+            manager.ref ();
+            clipboard.set_qdata<ClipboardManager> (marlin_clipboard_manager_quark, manager);
+            return manager;
         }
 
         /** If @file is null, returns whether there are ANY cut files
          * otherwise whether @file is amongst the cut files
         **/
         public bool has_cutted_file (Files.File? file) {
-            return files_cutted && (file == null || has_file (file));
+            return files_cutted && files != null && (file == null || has_file (file));
         }
 
         public bool has_file (Files.File file) {
@@ -108,55 +95,37 @@ namespace Files {
         }
 
         /**
-         * @target_file        : the #GFile of the folder to which the contents on the clipboard
-         *                       should be pasted.
-         * @widget             : a #GtkWidget, on which to perform the paste or %NULL if no widget is
-         *                       known.
-         * @new_files_callback : a #GCallback to connect to the job's "new-files" signal,
-         *                       which will be emitted when the job finishes with the
-         *                       list of #GFile<!---->s created by the job, or
-         *                       %NULL if you're not interested in the signal.
+         * Pastes the contents from the clipboard to the directory referenced by @target_file.
          *
-         * Pastes the contents from the clipboard to the directory
-         * referenced by @target_file.
+         * @target_file : the #GFile of the folder to which the contents on the clipboard should be pasted.
+         * @widget      : a widget, on which to perform the paste or %NULL if no widget is known.
         **/
         public async void paste_files (GLib.File target_file,
                                        Gtk.Widget? widget = null) {
-
-            /**
-             *  @cb the clipboard.
-             *  @sd selection_data returned from the clipboard.
-            **/
-            clipboard.request_contents (x_special_gnome_copied_files, (cb, sd) => {
-                contents_received.begin (sd, target_file, widget, (obj, res) => {
-                    try {
-                        contents_received.end (res);
-                    } catch (Error e) {
-                        debug (e.message);
-                    }
-
-                    paste_files.callback ();
-                });
-            });
-            yield;
+            try {
+                var text = yield read_copied_files ();
+                yield contents_received (text, target_file, widget);
+            } catch (Error e) {
+                debug (e.message);
+            }
         }
 
-        private async void contents_received (Gtk.SelectionData sd,
+        private async string read_copied_files () throws GLib.Error {
+            unowned string mime_type;
+            string[] wanted = { COPIED_FILES, null };
+            var input = yield clipboard.read_async (wanted, Priority.DEFAULT, null, out mime_type);
+            var output = new MemoryOutputStream.resizable ();
+            yield output.splice_async (input, OutputStreamSpliceFlags.CLOSE_SOURCE);
+            output.write ({ 0 });
+            output.close ();
+            var data = output.steal_data ();
+            return (string) data;
+        }
+
+        private async void contents_received (string received,
                                               GLib.File target_file,
                                               Gtk.Widget? widget = null) throws GLib.Error {
-
-            /* check whether the retrieval worked */
-            string? text;
-            if (!DndHandler.selection_data_is_uri_list (sd, Files.TargetType.TEXT_URI_LIST, out text)) {
-                warning ("Selection data not uri_list in Files.ClipboardManager contents_received");
-                return;
-            }
-
-            if (text == null) {
-                warning ("Empty selection data in Files.ClipboardManager contents_received");
-                return;
-            }
-
+            var text = received;
             Gdk.DragAction action = 0;
             if (text.has_prefix ("copy")) {
                 action = Gdk.DragAction.COPY;
@@ -176,47 +145,29 @@ namespace Files {
             var file_list = FileUtils.files_from_escaped_uris (text);
 
             if (file_list != null) {
-                try {
-                    yield FileOperations.copy_move_link (file_list,
-                                                         target_file,
-                                                         action,
-                                                         widget);
-                } catch (Error e) {
-                    throw e;
-                }
+                yield FileOperations.copy_move_link (file_list,
+                                                     target_file,
+                                                     action,
+                                                     widget);
             }
 
-            /* clear the clipboard if it contained "cutted data"
-             * (gtk_clipboard_clear takes care of not clearing
-             * the selection if we don't own it)
-             */
-            if (action != Gdk.DragAction.COPY) {
-                clipboard.clear ();
-            }
-            /* check the contents of the clipboard again if either the Xserver or
-             * our GTK+ version doesn't support the XFixes extension */
-            if (!clipboard.get_display ().supports_selection_notification ()) {
-                owner_changed (null);
+            /* Cut files can only be pasted once. Only what was put there from here is cleared */
+            if (action != Gdk.DragAction.COPY && content != null && clipboard.get_content () == content) {
+                clipboard.set_content (null);
             }
         }
 
-        private void owner_changed (Gdk.Event? owner_change_event) {
-            clipboard.request_contents (Gdk.Atom.intern_static_string ("TARGETS"), (cb, sd) => {
-                can_paste = false;
-                Gdk.Atom[] targets = null;
+        private void owner_changed () {
+            if (content != null && clipboard.get_content () != content) {
+                release_pending_files ();
+                content = null;
+            }
 
-                sd.get_targets (out targets);
-                foreach (var target in targets) {
-                    if (target == x_special_gnome_copied_files) {
-                        can_paste = true;
-                        break;
-                    }
-                }
+            can_paste = clipboard.get_formats ().contain_mime_type (COPIED_FILES);
 
-                /* notify listeners that we have a new clipboard state */
-                changed ();
-                notify_property ("can-paste");
-            });
+            /* notify listeners that we have a new clipboard state */
+            changed ();
+            notify_property ("can-paste");
         }
 
         /**
@@ -235,11 +186,12 @@ namespace Files {
             }
 
             /* acquire the Clipboard ownership */
-            clipboard.set_with_owner (CLIPBOARD_TARGETS, get_callback, clear_callback, this);
+            content = new ClipboardContent (this);
+            clipboard.set_content (content);
 
-            /* Need to fake a "owner-change" event here if the Xserver doesn't support clipboard notification */
-            if (!clipboard.get_display ().supports_selection_notification ()) {
-                owner_changed (null);
+            // Cut files are drawn faint
+            foreach (var file in files) {
+                file.changed ();
             }
         }
 
@@ -248,58 +200,107 @@ namespace Files {
             files.remove (file);
         }
 
-        public static void get_callback (Gtk.Clipboard cb, Gtk.SelectionData sd, uint target_info, void* parent) {
-            var manager = parent as ClipboardManager;
-            if (manager == null || manager.clipboard != cb) {
-                return;
-            }
-
-            switch (target_info) {
-                case ClipboardTarget.GNOME_COPIED_FILES: /* Pasting into a file handler */
-                    string prefix = manager.files_cutted ? "cut" : (manager.files_linked ? "link" : "copy");
-                    DndHandler.set_selection_data_as_file_list (sd,
-                                                                manager.files,
-                                                                prefix);
-                    break;
-
-                case ClipboardTarget.PNG_IMAGE: /* Pasting into a (single) image handler */
-                    if (manager.files == null) {
-                        break;
-                    }
-
-                    var filename = manager.files.data.location.get_path ();
-                    try {
-                        var pixbuf = new Gdk.Pixbuf.from_file (filename);
-                        sd.set_pixbuf (pixbuf);
-                    } catch (Error e) {
-                        warning ("failed to get pixbuf from file %s ", filename);
-                    }
-
-                    break;
-
-                case ClipboardTarget.UTF8_STRING: /* Pasting into a text handler */
-                    DndHandler.set_selection_data_as_text (sd, manager.files, "");
-                    break;
-                default:
-                    break;
-            }
-        }
-
-        public static void clear_callback (Gtk.Clipboard cb, void* parent) {
-            var manager = (ClipboardManager)parent;
-            if (manager == null || manager.clipboard != cb) {
-                return;
-            }
-
-            manager.release_pending_files ();
-        }
-
         private void release_pending_files () {
-            foreach (var file in this.files) {
+            var released = (owned) files;
+            files = null;
+            foreach (var file in released) {
                 file.destroy.disconnect (on_file_destroyed);
+                file.changed ();
+            }
+        }
+
+        /* The copied files as file managers take them: the action and then the URIs */
+        internal string copied_files_text () {
+            var text = new StringBuilder (files_cutted ? "cut" : (files_linked ? "link" : "copy"));
+            append_uris (text, false);
+            return text.str;
+        }
+
+        internal string paths_text () {
+            var text = new StringBuilder ();
+            append_uris (text, true);
+            if (text.len >= 2) {
+                text.truncate (text.len - 2); /* Do not want "\r\n" at end when pasting into text */
             }
 
-            files = null;
+            return text.str;
+        }
+
+        private void append_uris (StringBuilder text, bool as_paths) {
+            if (files == null) {
+                return;
+            }
+
+            bool in_recent = files.data.is_recent_uri_scheme ();
+            foreach (var file in files) {
+                var target = in_recent ? file.get_display_target_uri () : file.get_target_location ().get_uri ();
+                if (as_paths) {
+                    target = FileUtils.sanitize_path (target, null, false);
+                }
+
+                text.append (target);
+                text.append ("\r\n"); /* Filezilla does not work without the "\r" */
+            }
+        }
+
+        /* The file an image viewer or editor would get */
+        internal string? image_path () {
+            if (files == null || !files.data.is_image ()) {
+                return null;
+            }
+
+            return files.data.location.get_path ();
+        }
+    }
+
+    /* What the clipboard holds after copying or cutting files, made when somebody asks for it */
+    private class ClipboardContent : Gdk.ContentProvider {
+        private const string COPIED_FILES = "x-special/gnome-copied-files";
+        private const string TEXT = "text/plain;charset=utf-8";
+        private const string PNG = "image/png";
+
+        private unowned ClipboardManager manager;
+
+        public ClipboardContent (ClipboardManager manager) {
+            this.manager = manager;
+        }
+
+        public override Gdk.ContentFormats ref_formats () {
+            var builder = new Gdk.ContentFormatsBuilder ();
+            builder.add_mime_type (COPIED_FILES);
+            if (manager.image_path () != null) {
+                builder.add_mime_type (PNG);
+            }
+
+            builder.add_mime_type (TEXT);
+            builder.add_gtype (typeof (string));
+            return builder.to_formats ();
+        }
+
+        public override bool get_value (ref GLib.Value value) throws GLib.Error {
+            if (value.holds (typeof (string))) {
+                value.set_string (manager.paths_text ());
+                return true;
+            }
+
+            throw new IOError.NOT_SUPPORTED ("The clipboard holds files");
+        }
+
+        public override async bool write_mime_type_async (string mime_type, GLib.OutputStream stream,
+                                                          int io_priority, GLib.Cancellable? cancellable)
+                                                          throws GLib.Error {
+            uint8[] data;
+            if (mime_type == COPIED_FILES) {
+                data = manager.copied_files_text ().data;
+            } else if (mime_type == TEXT) {
+                data = manager.paths_text ().data;
+            } else if (mime_type == PNG && manager.image_path () != null) {
+                new Gdk.Pixbuf.from_file (manager.image_path ()).save_to_buffer (out data, "png");
+            } else {
+                throw new IOError.NOT_SUPPORTED ("Not offered: %s", mime_type);
+            }
+
+            return yield stream.write_all_async (data, io_priority, cancellable, null);
         }
     }
 }

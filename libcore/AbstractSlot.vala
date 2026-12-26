@@ -64,12 +64,12 @@ public abstract class Files.AbstractSlot : GLib.Object {
     public signal void directory_loaded (Files.Directory dir);
 
     public void add_extra_widget (Gtk.Widget widget) {
-        extra_location_widgets.add (widget);
+        extra_location_widgets.append (widget);
     }
 
     public void add_extra_action_widget (Gtk.Widget widget) {
         // Used for e.g. trash plugin actionbar
-        extra_action_widgets.add (widget);
+        extra_action_widgets.append (widget);
     }
 
     public void add_overlay_widget (Gtk.Widget widget) {
@@ -77,7 +77,9 @@ public abstract class Files.AbstractSlot : GLib.Object {
     }
 
     protected void add_side_widget (Gtk.Widget widget, bool resize, bool shrink) {
-        main_paned.pack2 (widget, resize, shrink);
+        main_paned.end_child = widget;
+        main_paned.resize_end_child = resize;
+        main_paned.shrink_end_child = shrink;
     }
 
     construct {
@@ -97,7 +99,9 @@ public abstract class Files.AbstractSlot : GLib.Object {
         content_grid.attach (extra_action_widgets, 0, 0);
         content_grid.attach (overlay, 0, 1);
 
-        main_paned.pack1 (content_grid, true, true);
+        main_paned.start_child = content_grid;
+        main_paned.resize_start_child = true;
+        main_paned.shrink_start_child = true;
         slot_number = -1;
     }
 

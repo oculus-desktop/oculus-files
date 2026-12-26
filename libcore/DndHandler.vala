@@ -23,10 +23,73 @@ namespace Files {
     [CCode (cname = "O_PATH", cheader_filename = "fcntl.h")]
     private extern const int OPEN_PATH;
 
+    /**
+     * Dragging and dropping files.
+     *
+     * A drag source carries content_for_files (). That includes a transfer through the document portal, which grants
+     * a sandboxed application access to exactly the files dropped on it; GTK offers one only from inside a sandbox.
+     *
+     * A drop target takes drop_types (), asks file_accepts_drop () what may be done while the drag hovers, and hands
+     * the files to handle_file_drag_actions () when they are let go.
+     */
     public class DndHandler : GLib.Object {
-        Gdk.DragAction chosen = Gdk.DragAction.DEFAULT;
+        /* GTK 4 has no "default" action: this is no action at all */
+        private const Gdk.DragAction NO_ACTION = 0;
 
         public DndHandler () {}
+
+        // What GTK 4 and other sandbox-aware apps look for to receive files they may not otherwise read.
+        public const string PORTAL_FILE_TRANSFER_TARGET = "application/vnd.portal.filetransfer";
+
+        public static Type[] drop_types () {
+            return { typeof (Gdk.FileList) };
+        }
+
+        public static GLib.List<GLib.File> files_from_value (GLib.Value value) {
+            var files = new GLib.List<GLib.File> ();
+            if (value.holds (typeof (Gdk.FileList))) {
+                var list = (Gdk.FileList?) value.get_boxed ();
+                foreach (unowned var file in list.get_files ()) {
+                    files.append (file);
+                }
+            }
+
+            return files;
+        }
+
+        /* What a drag of these files carries: the files themselves, and their paths for where text is wanted */
+        public static Gdk.ContentProvider? content_for_files (GLib.List<Files.File> file_list) {
+            if (file_list == null || file_list.data == null) {
+                return null;
+            }
+
+            bool in_recent = file_list.data.is_recent_uri_scheme ();
+            GLib.File[] locations = {};
+            var text = new GLib.StringBuilder ();
+            foreach (var file in file_list) {
+                var location = in_recent
+                    ? GLib.File.new_for_uri (file.get_display_target_uri ())
+                    : file.get_target_location ();
+                locations += location;
+                if (text.len > 0) {
+                    text.append ("\r\n");
+                }
+
+                text.append (FileUtils.sanitize_path (location.get_uri (), null, false));
+            }
+
+            var files_value = GLib.Value (typeof (Gdk.FileList));
+            files_value.set_boxed (new Gdk.FileList.from_array (locations));
+            var text_value = GLib.Value (typeof (string));
+            text_value.set_string (text.str);
+
+            // The portal first: GTK has a way of its own to offer it, which this takes the place of
+            return new Gdk.ContentProvider.union ({
+                new PortalContent (file_list),
+                new Gdk.ContentProvider.for_value (files_value),
+                new Gdk.ContentProvider.for_value (text_value)
+            });
+        }
 
         public bool dnd_perform (
             Gtk.Widget widget,
@@ -50,7 +113,7 @@ namespace Files {
                     drop_target.execute (drop_file_list);
                     return true;
                 } catch (Error e) {
-                    unowned string target_name = drop_target.get_display_name ();
+                    var target_name = drop_target.get_display_name ();
                     PF.Dialogs.show_error_dialog (_("Failed to execute \"%s\"").printf (target_name),
                                                   e.message,
                                                   null);
@@ -61,305 +124,7 @@ namespace Files {
             return false;
         }
 
-        public Gdk.DragAction? drag_drop_action_ask (
-            Gtk.Widget dest_widget,
-            Gtk.ApplicationWindow win,
-            Gdk.DragAction possible_actions
-        ) {
-
-            this.chosen = Gdk.DragAction.DEFAULT;
-            add_action (win);
-            var ask_menu = build_menu (possible_actions);
-            ask_menu.set_screen (dest_widget.get_screen ());
-            ask_menu.show_all ();
-            var loop = new GLib.MainLoop (null, false);
-
-            ask_menu.deactivate.connect (() => {
-                if (loop.is_running ()) {
-                    loop.quit ();
-                }
-
-                remove_action ((Gtk.ApplicationWindow)win);
-            });
-
-            ask_menu.popup_at_pointer (null);
-            loop.run ();
-            Gtk.grab_remove (ask_menu);
-
-            return this.chosen;
-        }
-
-        private void add_action (Gtk.ApplicationWindow win) {
-            var action = new GLib.SimpleAction ("choice", GLib.VariantType.STRING);
-            action.activate.connect (this.on_choice);
-
-            win.add_action (action);
-        }
-
-        private void remove_action (Gtk.ApplicationWindow win) {
-            win.remove_action ("choice");
-        }
-
-        private Gtk.Menu build_menu (Gdk.DragAction possible_actions) {
-            var menu = new Gtk.Menu ();
-
-            build_and_append_menu_item (menu, _("Move Here"), Gdk.DragAction.MOVE, possible_actions);
-            build_and_append_menu_item (menu, _("Copy Here"), Gdk.DragAction.COPY, possible_actions);
-            build_and_append_menu_item (menu, _("Link Here"), Gdk.DragAction.LINK, possible_actions);
-
-            menu.append (new Gtk.SeparatorMenuItem ());
-            menu.append (new Gtk.MenuItem.with_label (_("Cancel")));
-
-            return menu;
-        }
-
-        private void build_and_append_menu_item (
-            Gtk.Menu menu,
-            string label,
-            Gdk.DragAction? action,
-            Gdk.DragAction possible_actions
-        ) {
-
-            if ((possible_actions & action) != 0) {
-                var item = new Gtk.MenuItem.with_label (label);
-
-                item.activate.connect (() => {
-                    this.chosen = action;
-                });
-
-                menu.append (item);
-            }
-        }
-
-        public void on_choice (GLib.Variant? param) {
-            if (param == null || !param.is_of_type (GLib.VariantType.STRING)) {
-                critical ("Invalid variant type in DndHandler Menu");
-                return;
-            }
-
-            string choice = param.get_string ();
-
-            switch (choice) {
-                case "move":
-                    this.chosen = Gdk.DragAction.MOVE;
-                    break;
-                case "copy":
-                    this.chosen = Gdk.DragAction.COPY;
-                    break;
-                case "link":
-                    this.chosen = Gdk.DragAction.LINK;
-                    break;
-                case "background": /* not implemented yet */
-                case "cancel":
-                default:
-                    this.chosen = Gdk.DragAction.DEFAULT;
-                    break;
-            }
-        }
-
-        public string? get_source_filename (Gdk.Window source_window) {
-            uchar []? data = null;
-            Gdk.Atom property_name = Gdk.Atom.intern_static_string ("XdndDirectSave0");
-            Gdk.Atom property_type = Gdk.Atom.intern_static_string ("text/plain");
-
-            bool exists = Gdk.property_get (source_window,
-                                            property_name,
-                                            property_type,
-                                            0, /* offset into property to start getting */
-                                            1024, /* max bytes of data to retrieve */
-                                            0, /* do not delete after retrieving */
-                                            null, null, /* actual property type and format got disregarded */
-                                            out data
-                                           );
-
-            if (exists && data != null) {
-                string name = DndHandler.data_to_string (data);
-                if (GLib.Path.DIR_SEPARATOR.to_string () in name) {
-                    warning ("invalid source filename");
-                    return null; /* not a valid filename */
-                } else {
-                    return name;
-                }
-            } else {
-                warning ("source file does not exist");
-                return null;
-            }
-        }
-
-        public void set_source_uri (Gdk.Window source_window, string uri) {
-            debug ("DNDHANDLER: set source uri to %s", uri);
-            Gdk.Atom property_name = Gdk.Atom.intern_static_string ("XdndDirectSave0");
-            Gdk.Atom property_type = Gdk.Atom.intern_static_string ("text/plain");
-            Gdk.property_change (source_window,
-                                 property_name,
-                                 property_type,
-                                 8,
-                                 Gdk.PropMode.REPLACE,
-                                 uri.data,
-                                 uri.length);
-        }
-
-        public bool handle_xdnddirectsave (
-            Gdk.Window source_window,
-            Files.File drop_target,
-            Gtk.SelectionData selection
-        ) {
-
-            bool success = false;
-
-            if (selection != null &&
-                selection.get_length () == 1 && //No other way to get length?
-                selection.get_format () == 8) {
-                uchar result = selection.get_data ()[0];
-
-                switch (result) {
-                    case 'F':
-                        /* No fallback for XdndDirectSave stage (3), result "F" ("Failed") yet */
-                        break;
-                    case 'E':
-                        /* No fallback for XdndDirectSave stage (3), result "E" ("Error") yet.
-                         * Note this result may be obtained even if the file was successfully saved */
-                        success = true;
-                        break;
-                    case 'S':
-                        /* XdndDirectSave "Success" */
-                        success = true;
-                        break;
-                    default:
-                        warning ("Unhandled XdndDirectSave result %s", result.to_string ());
-                        break;
-                }
-            }
-
-            if (!success) {
-                set_source_uri (source_window, "");
-            }
-
-            return success;
-        }
-
-        public bool handle_netscape_url (
-            Gdk.Window source_window,
-            Files.File drop_target,
-            Gtk.SelectionData selection
-        ) {
-
-            string [] parts = (selection.get_text ()).split ("\n");
-
-            /* _NETSCAPE_URL looks like this: "$URL\n$TITLE" - should be 2 parts */
-            if (parts.length != 2) {
-                return false;
-            }
-
-            /* NETSCAPE URLs are not currently handled.  No current bug reports */
-            return false;
-        }
-
-        public bool handle_file_drag_actions (
-            Gtk.Widget dest_widget,
-            Files.File drop_target,
-            GLib.List<GLib.File> drop_file_list,
-            Gdk.DragAction possible_actions,
-            Gdk.DragAction suggested_action,
-            Gtk.ApplicationWindow win,
-            uint32 timestamp
-        ) {
-
-            bool success = false;
-            Gdk.DragAction action = suggested_action;
-
-            if (drop_file_list != null) {
-                if ((possible_actions & Gdk.DragAction.ASK) != 0) {
-                    action = drag_drop_action_ask (dest_widget, win, possible_actions);
-                }
-
-                if (action != Gdk.DragAction.DEFAULT) {
-                    success = dnd_perform (dest_widget,
-                                           drop_target,
-                                           drop_file_list,
-                                           action);
-                }
-
-            } else {
-                critical ("Attempt to drop null file list");
-            }
-
-            return success;
-        }
-
-
-        public static bool selection_data_is_uri_list (
-            Gtk.SelectionData selection_data,
-            uint info,
-            out string? text
-        ) {
-
-            text = null;
-
-            if (info == Files.TargetType.TEXT_URI_LIST &&
-                selection_data != null &&
-                selection_data.get_length () > 0 && //No other way to get length?
-                selection_data.get_format () == 8) {
-
-                /* selection_data.get_data () does not work for some reason (returns nothing) */
-                text = DndHandler.data_to_string (selection_data.get_data_with_length ());
-            }
-
-            debug ("DNDHANDLER selection data is uri list returning %s", (text != null).to_string ());
-            return (text != null);
-        }
-
-        public static string data_to_string (uchar [] cdata) {
-            var sb = new StringBuilder ("");
-
-            foreach (uchar u in cdata) {
-                sb.append_c ((char)u);
-            }
-
-            return sb.str;
-        }
-
-        // Used when TargetType is TEXT_URI_LIST
-        public static void set_selection_data_as_file_list (
-            Gtk.SelectionData selection_data,
-            GLib.List<Files.File> file_list,
-            string prefix = ""
-        ) {
-
-            GLib.StringBuilder sb = new GLib.StringBuilder (prefix);
-            set_stringbuilder_from_file_list (
-                sb,
-                file_list,
-                TargetType.TEXT_URI_LIST
-            );
-            selection_data.@set (selection_data.get_target (),
-                                 8,
-                                 sb.data);
-
-        }
-
-        // What GTK 4 and other sandbox-aware apps look for to receive files they may not otherwise read.
-        public const string PORTAL_FILE_TRANSFER_TARGET = "application/vnd.portal.filetransfer";
-
-        // Used when TargetType is PORTAL_FILE_TRANSFER: hands the files to the document portal and passes on
-        // the key that lets the destination collect them. A sandboxed destination is granted access to
-        // exactly these files; any other gets their ordinary paths.
-        public static void set_selection_data_as_portal_transfer (
-            Gtk.SelectionData selection_data,
-            GLib.List<Files.File> file_list
-        ) {
-            try {
-                var key = start_portal_transfer (file_list);
-                // Including the terminating NUL, as GTK sends it.
-                unowned var bytes = (uint8[]) key.data;
-                bytes.length = key.length + 1;
-                selection_data.@set (selection_data.get_target (), 8, bytes);
-            } catch (GLib.Error e) {
-                warning ("Unable to offer files through the document portal: %s", e.message);
-            }
-        }
-
-        private static string start_portal_transfer (GLib.List<Files.File> file_list) throws GLib.Error {
+        internal static string start_portal_transfer (GLib.List<Files.File> file_list) throws GLib.Error {
             const string NAME = "org.freedesktop.portal.Documents";
             const string PATH = "/org/freedesktop/portal/documents";
             const string IFACE = "org.freedesktop.portal.FileTransfer";
@@ -413,46 +178,46 @@ namespace Files {
             return key;
         }
 
-        // Used when TargetType is STRING
-        public static void set_selection_data_as_text (
-            Gtk.SelectionData selection_data,
-            GLib.List<Files.File> file_list,
-            string prefix = ""
+        /* Asks, with a menu at a point of dest_widget (its middle if x is negative), what to do with a drop. DEFAULT
+         * means nothing is to be done. */
+        public async Gdk.DragAction drag_drop_action_ask (
+            Gtk.Widget dest_widget,
+            Gdk.DragAction possible_actions,
+            double x = -1,
+            double y = -1
         ) {
-
-            GLib.StringBuilder sb = new GLib.StringBuilder (prefix);
-            set_stringbuilder_from_file_list (
-                sb,
-                file_list,
-                TargetType.STRING
-            );
-            sb.truncate (sb.len - 2);  /* Do not want "\r\n" at end when pasting into text*/
-            selection_data.set_text (sb.str, (int)(sb.len));
+            var menu = new AskMenu (possible_actions);
+            menu.callback = drag_drop_action_ask.callback;
+            menu.popup (dest_widget, x, y);
+            yield;
+            return menu.chosen;
         }
 
-        private static void set_stringbuilder_from_file_list (
-            GLib.StringBuilder sb,
-            GLib.List<Files.File> file_list,
-            TargetType type
+        public async bool handle_file_drag_actions (
+            Gtk.Widget dest_widget,
+            Files.File drop_target,
+            GLib.List<GLib.File> drop_file_list,
+            Gdk.DragAction possible_actions,
+            Gdk.DragAction suggested_action,
+            double x = -1,
+            double y = -1
         ) {
-
-            if (file_list != null && file_list.data != null && file_list.data is Files.File) {
-                bool in_recent = file_list.data.is_recent_uri_scheme ();
-
-                file_list.@foreach ((file) => {
-                    var target = in_recent ? file.get_display_target_uri () : file.get_target_location ().get_uri ();
-
-                    if (type == TargetType.STRING) {
-                        target = FileUtils.sanitize_path (target, null, false);
-                    }
-                    //Leave it to recipient to quote if required when receiving a uri list by DnD
-                    //Terminal app applies quotes for uris but not text entries for example
-                    sb.append (target);
-                    sb.append ("\r\n"); /* Drop onto Filezilla does not work without the "\r" */
-                });
-            } else {
-                warning ("Invalid file list for drag and drop ignored");
+            if (drop_file_list == null) {
+                critical ("Attempt to drop null file list");
+                return false;
             }
+
+            var files = drop_file_list.copy_deep ((file) => { return ((GLib.File) file).dup (); });
+            Gdk.DragAction action = suggested_action;
+            if ((possible_actions & Gdk.DragAction.ASK) != 0) {
+                action = yield drag_drop_action_ask (dest_widget, possible_actions, x, y);
+            }
+
+            if (action == 0) {
+                return false;
+            }
+
+            return dnd_perform (dest_widget, drop_target, files, action);
         }
 
         public static Gdk.DragAction file_accepts_drop (
@@ -466,15 +231,15 @@ namespace Files {
             var actions = possible_actions;
             var suggested_action = selected_action;
             var target_location = dest.get_target_location ();
-            suggested_action_return = Gdk.DragAction.DEFAULT;
+            suggested_action_return = NO_ACTION;
 
             if (drop_file_list == null || drop_file_list.data == null) {
-                return Gdk.DragAction.DEFAULT;
+                return NO_ACTION;
             }
 
             if (dest.is_folder ()) {
                 if (!dest.is_writable ()) {
-                    actions = Gdk.DragAction.DEFAULT;
+                    actions = NO_ACTION;
                 } else {
                     /* Modify actions and suggested_action according to source files */
                     actions &= valid_actions_for_file_list (target_location,
@@ -486,11 +251,11 @@ namespace Files {
                            Gdk.DragAction.MOVE |
                            Gdk.DragAction.LINK);
             } else {
-                actions = Gdk.DragAction.DEFAULT;
+                actions = NO_ACTION;
             }
 
-            if (actions == Gdk.DragAction.DEFAULT) { // No point asking if no other valid actions
-                return Gdk.DragAction.DEFAULT;
+            if (actions == NO_ACTION) { // No point asking if no other valid actions
+                return NO_ACTION;
             } else if (FileUtils.location_is_in_trash (target_location)) { // cannot copy or link to trash
                 actions &= ~(Gdk.DragAction.COPY | Gdk.DragAction.LINK);
             }
@@ -517,7 +282,7 @@ namespace Files {
             ref Gdk.DragAction suggested_action
         ) {
 
-            var valid_actions = Gdk.DragAction.DEFAULT |
+            var valid_actions = NO_ACTION |
                                 Gdk.DragAction.COPY |
                                 Gdk.DragAction.MOVE |
                                 Gdk.DragAction.LINK;
@@ -536,7 +301,7 @@ namespace Files {
                     from_trash = true;
 
                     if (FileUtils.location_is_in_trash (target_location)) {
-                        valid_actions = Gdk.DragAction.DEFAULT; // No DnD within trash
+                        valid_actions = NO_ACTION; // No DnD within trash
                     }
                 }
 
@@ -552,7 +317,7 @@ namespace Files {
                 }
 
                 if (++count > MAX_FILES_CHECKED ||
-                    valid_actions == Gdk.DragAction.DEFAULT) {
+                    valid_actions == NO_ACTION) {
 
                     break;
                 }
@@ -569,11 +334,120 @@ namespace Files {
                 suggested_action = Gdk.DragAction.MOVE;
             }
 
-            if (valid_actions != Gdk.DragAction.DEFAULT) {
+            if (valid_actions != NO_ACTION) {
                 valid_actions |= Gdk.DragAction.ASK; // Allow ASK if there is a possible action
             }
 
             return valid_actions;
+        }
+    }
+
+    /* Hands the files to the document portal when a destination asks for them that way, and passes on the key that
+     * lets it collect them. A sandboxed destination is granted access to exactly these files; any other gets their
+     * ordinary paths. */
+    private class PortalContent : Gdk.ContentProvider {
+        private GLib.List<Files.File> files;
+
+        public PortalContent (GLib.List<Files.File> file_list) {
+            files = file_list.copy_deep ((file) => { return (Files.File) ((Files.File) file).ref (); });
+        }
+
+        public override Gdk.ContentFormats ref_formats () {
+            var builder = new Gdk.ContentFormatsBuilder ();
+            builder.add_mime_type (DndHandler.PORTAL_FILE_TRANSFER_TARGET);
+            return builder.to_formats ();
+        }
+
+        public override async bool write_mime_type_async (string mime_type, GLib.OutputStream stream,
+                                                          int io_priority, GLib.Cancellable? cancellable)
+                                                          throws GLib.Error {
+            var key = DndHandler.start_portal_transfer (files);
+            // Including the terminating NUL, as GTK sends it.
+            unowned var bytes = (uint8[]) key.data;
+            bytes.length = key.length + 1;
+            return yield stream.write_all_async (bytes, io_priority, cancellable, null);
+        }
+    }
+
+    /* The menu of an "ask" drop. It lives until it has closed and its choice is known */
+    private class AskMenu : GLib.Object {
+        public Gdk.DragAction chosen = 0;
+        public SourceFunc callback;
+
+        private Gtk.PopoverMenu popover;
+
+        public AskMenu (Gdk.DragAction possible_actions) {
+            var choices = new GLib.Menu ();
+            if ((possible_actions & Gdk.DragAction.MOVE) != 0) {
+                choices.append (_("Move Here"), "dnd.choice::move");
+            }
+
+            if ((possible_actions & Gdk.DragAction.COPY) != 0) {
+                choices.append (_("Copy Here"), "dnd.choice::copy");
+            }
+
+            if ((possible_actions & Gdk.DragAction.LINK) != 0) {
+                choices.append (_("Link Here"), "dnd.choice::link");
+            }
+
+            var cancel = new GLib.Menu ();
+            cancel.append (_("Cancel"), "dnd.choice::cancel");
+
+            var model = new GLib.Menu ();
+            model.append_section (null, choices);
+            model.append_section (null, cancel);
+
+            var action = new GLib.SimpleAction ("choice", GLib.VariantType.STRING);
+            action.activate.connect (on_choice);
+            var actions = new GLib.SimpleActionGroup ();
+            actions.add_action (action);
+
+            popover = new Gtk.PopoverMenu.from_model (model) {
+                has_arrow = false,
+                halign = Gtk.Align.START
+            };
+            popover.insert_action_group ("dnd", actions);
+        }
+
+        public void popup (Gtk.Widget dest_widget, double x, double y) {
+            if (x < 0) {
+                x = dest_widget.get_width () / 2;
+                y = dest_widget.get_height () / 2;
+            }
+
+            popover.set_parent (dest_widget);
+            popover.pointing_to = { (int) x, (int) y, 1, 1 };
+            popover.closed.connect (on_closed);
+            popover.popup ();
+        }
+
+        private void on_choice (GLib.Variant? param) {
+            switch (param.get_string ()) {
+                case "move":
+                    chosen = Gdk.DragAction.MOVE;
+                    break;
+                case "copy":
+                    chosen = Gdk.DragAction.COPY;
+                    break;
+                case "link":
+                    chosen = Gdk.DragAction.LINK;
+                    break;
+                default:
+                    chosen = 0;
+                    break;
+            }
+        }
+
+        /* The chosen item's action comes after the menu closes */
+        private void on_closed () {
+            Idle.add (finish);
+        }
+
+        private bool finish () {
+            popover.closed.disconnect (on_closed);
+            popover.unparent ();
+            callback ();
+            return GLib.Source.REMOVE;
         }
     }
 }

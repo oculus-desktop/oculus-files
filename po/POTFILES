@@ -12,7 +12,6 @@ libcore/FileUtils.vala
 libcore/IconInfo.vala
 libcore/ListModel.vala
 libcore/marlin-file-operations.c
-libcore/PixbufUtils.vala
 libcore/PluginManager.vala
 libcore/Plugin.vala
 libcore/Preferences.vala
@@ -39,24 +38,15 @@ libcore/View/Dialogs/ConnectServerDialog.vala
 libcore/View/Dialogs/FileConflictDialog.vala
 libcore/View/Dialogs/StockDialogs.vala
 
-libcore/View/HeaderBar/BasicBreadcrumbsEntry.vala
-libcore/View/HeaderBar/BasicLocationBar.vala
-libcore/View/HeaderBar/BreadcrumbElement.vala
-libcore/View/HeaderBar/BreadcrumbIconList.vala
 libcore/View/HeaderBar/Browser.vala
 libcore/View/HeaderBar/ButtonWithMenu.vala
 libcore/View/HeaderBar/ViewSwitcher.vala
 
-libcore/View/Renderers/TextRenderer.vala
-libcore/View/Renderers/IconRenderer.vala
 
 libcore/View/Sidebar/BookmarkList.vala
 libcore/View/Sidebar/Bookmark.vala
 libcore/View/Sidebar/SidebarPluginItem.vala
 
-libcore/View/Widgets/AbstractEditableLabel.vala
-libcore/View/Widgets/MultiLineEditableLabel.vala
-libcore/View/Widgets/SingleLineEditableLabel.vala
 
 plugins/pantheon-files-trash/plugin.vala
 plugins/send-by-email/plugin.vala

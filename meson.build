@@ -18,7 +18,6 @@ plugin_dir = join_paths(get_option('prefix'), get_option('libdir'), meson.projec
 
 add_project_arguments(
     ['-DGETTEXT_PACKAGE="' + meson.project_name() + '"',
-    '-DHANDY_USE_UNSTABLE_API',
     '-w'],
     language:'c'
 )
@@ -50,11 +49,11 @@ gio_dep = dependency('gio-2.0', version: '>='+min_glib_version)
 gio_unix_dep = dependency('gio-unix-2.0', version: '>='+min_glib_version)
 gmodule_dep = dependency('gmodule-2.0', version: '>='+min_glib_version)
 gee_dep = dependency('gee-0.8')
-gtk_dep = dependency('gtk+-3.0', version: '>=3.22.25')
-granite_dep = dependency('granite', version: '>=6.1.0')
-handy_dep = dependency('libhandy-1', version: '>=0.83.0')
-portal_dep = dependency('libportal')
-portal_gtk3_dep = dependency('libportal-gtk3')
+gtk_dep = dependency('gtk4', version: '>=4.14')
+granite_dep = dependency('granite-9')
+# Only for what Granite has nothing for, which is the tabs
+adwaita_dep = dependency('libadwaita-1', version: '>=1.4')
+marble_dep = dependency('marble-9', version: '>=27.0')
 poppler_glib_dep = dependency('poppler-glib')
 
 common_deps = [
@@ -66,6 +65,7 @@ common_deps = [
     gee_dep,
     gtk_dep,
     granite_dep,
+    marble_dep,
     poppler_glib_dep
 ]
 
@@ -107,11 +107,16 @@ project_config_dep = declare_dependency(
 gnome = import('gnome')
 
 subdir('libcore')
-subdir('filechooser-portal')
-subdir('src')
+# The application, the file chooser and the plugins are still GTK 3 code: see meson_options.txt
+if get_option('app')
+    portal_dep = dependency('libportal')
+    portal_gtk4_dep = dependency('libportal-gtk4')
+    subdir('filechooser-portal')
+    subdir('src')
+    subdir('plugins')
+endif
 subdir('data')
 subdir('pantheon-files-daemon')
-subdir('plugins')
 subdir('po')
 
 gnome.post_install(

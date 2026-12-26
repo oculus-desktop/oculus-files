@@ -231,6 +231,7 @@ namespace Files {
                         // Do not leave in LOADING state
                         file.thumbstate = Files.File.ThumbState.NONE;
                         file.update_icon ();
+                        file.changed ();
                     }
                 }
             });
@@ -367,6 +368,7 @@ namespace Files {
                 if (goffile.thumbstate == Files.File.ThumbState.LOADING) {
                     goffile.thumbstate = Files.File.ThumbState.NONE;
                     goffile.update_icon ();
+                    goffile.changed ();
                 }
             }
 
@@ -383,6 +385,7 @@ namespace Files {
             if (goffile != null) {
                 goffile.thumbstate = state;
                 goffile.update_icon ();
+                goffile.changed ();
             }
         }
     }

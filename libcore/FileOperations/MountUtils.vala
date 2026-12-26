@@ -208,7 +208,7 @@ namespace Files.FileOperations {
         GLib.List<GLib.File> dirs = get_trash_dirs_for_mount (mount);
         unowned Gtk.Window? parent_window = null;
         if (parent_view != null) {
-            parent_window = (Gtk.Window) parent_view.get_ancestor (typeof (Gtk.Window));
+            parent_window = (Gtk.Window?) parent_view.get_ancestor (typeof (Gtk.Window));
         }
 
         var job = new EmptyTrashJob (parent_window, (owned) dirs);
@@ -242,7 +242,6 @@ namespace Files.FileOperations {
 
         ~UnmountOperation () {
             if (dialog != null) {
-                dialog.close ();
                 dialog.destroy ();
             }
         }
@@ -253,14 +252,15 @@ namespace Files.FileOperations {
             }
 
             dialog = new BusyDialog (mount_name, processes);
-            dialog.response.connect (() => {
-                dialog.close ();
-                dialog.destroy ();
-                dialog = null;
-                reply (MountOperationResult.ABORTED); // Results in IOError.FAILED_HANDLED
-            });
+            dialog.response.connect (on_busy_response);
 
             dialog.present ();
+        }
+
+        private void on_busy_response () {
+            dialog.destroy ();
+            dialog = null;
+            reply (MountOperationResult.ABORTED); // Results in IOError.FAILED_HANDLED
         }
 
         public override void aborted () {
@@ -313,7 +313,6 @@ namespace Files.FileOperations {
                 _(SECONDARY_TEXT2),
                 _(SECONDARY_TEXT3).printf (_(CANCEL_TEXT))
             );
-            show_all ();
         }
 
         private string? get_process_name_from_pid (int pid) {

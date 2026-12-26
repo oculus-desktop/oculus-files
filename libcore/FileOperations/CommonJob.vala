@@ -487,7 +487,7 @@ public class Files.FileOperations.CommonJob {
             foreach (unowned string title in buttons) {
                 unowned Gtk.Widget button = dialog.add_button (title, response_id);
                 if (title == DELETE || title == DELETE_ALL || title == EMPTY_TRASH) {
-                    button.get_style_context ().add_class (Gtk.STYLE_CLASS_DESTRUCTIVE_ACTION);
+                    button.add_css_class ("destructive-action");
                 }
 
                 response_id++;
@@ -497,10 +497,7 @@ public class Files.FileOperations.CommonJob {
                 dialog.add_button (_("Close"), 0);
             }
 
-            //FIXME: Granite.MessageDialog.show_error_details call Gtk.Widget.show_all ()
-            // which breaks the current implementation in marlin-file-operation.c
-            // as the dialog is being created in a thread but presented in the
-            // Gtk thread. Remove the Idle.add once everything is done in the Gtk thread.
+            // The dialog is asked for from a job's thread but has to be made in the GTK one, hence the Idle
             if (details_text != null) {
                 dialog.show_error_details (details_text);
             }
@@ -511,7 +508,7 @@ public class Files.FileOperations.CommonJob {
                 dialog.destroy ();
             });
 
-            dialog.show ();
+            dialog.present ();
             return Source.REMOVE;
         });
 
@@ -586,7 +583,7 @@ public class Files.FileOperations.CommonJob {
                 dialog.destroy ();
             });
 
-            dialog.show ();
+            dialog.present ();
             return Source.REMOVE;
         });
 

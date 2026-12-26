@@ -12,43 +12,25 @@ public class Files.View.Chrome.ViewSwitcher : Gtk.Box {
     }
 
     construct {
-        get_style_context ().add_class (Gtk.STYLE_CLASS_LINKED);
+        add_css_class ("linked");
 
-        /* Grid View item */
-        var id = (uint32)ViewMode.ICON;
-        var grid_view_btn = new Gtk.RadioButton (null) {
-            image = new Gtk.Image.from_icon_name ("view-grid-symbolic", Gtk.IconSize.BUTTON),
-            tooltip_markup = get_tooltip_for_id (id, _("View as Grid"))
-        };
-        grid_view_btn.set_mode (false);
-        grid_view_btn.toggled.connect (on_mode_changed);
-        grid_view_btn.set_data<uint32> ("id", id);
-
-        /* List View */
-        id = (uint32)ViewMode.LIST;
-        var list_view_btn = new Gtk.RadioButton.from_widget (grid_view_btn) {
-            image = new Gtk.Image.from_icon_name ("view-list-symbolic", Gtk.IconSize.BUTTON),
-            tooltip_markup = get_tooltip_for_id (id, _("View as List"))
-        };
-        list_view_btn.set_mode (false);
-        list_view_btn.toggled.connect (on_mode_changed);
-        list_view_btn.set_data<uint32> ("id", id);
-
-
-        /* Item 2 */
-        id = (uint32)ViewMode.MILLER_COLUMNS;
-        var column_view_btn = new Gtk.RadioButton.from_widget (grid_view_btn) {
-            image = new Gtk.Image.from_icon_name ("view-column-symbolic", Gtk.IconSize.BUTTON),
-            tooltip_markup = get_tooltip_for_id (id, _("View in Columns"))
-        };
-        column_view_btn.set_mode (false);
-        column_view_btn.toggled.connect (on_mode_changed);
-        column_view_btn.set_data<ViewMode> ("id", ViewMode.MILLER_COLUMNS);
+        var grid_view_btn = add_mode (ViewMode.ICON, "view-grid-symbolic", _("View as Grid"), null);
+        add_mode (ViewMode.LIST, "view-list-symbolic", _("View as List"), grid_view_btn);
+        add_mode (ViewMode.MILLER_COLUMNS, "view-column-symbolic", _("View in Columns"), grid_view_btn);
 
         valign = Gtk.Align.CENTER;
-        add (grid_view_btn);
-        add (list_view_btn);
-        add (column_view_btn);
+    }
+
+    private Gtk.ToggleButton add_mode (ViewMode mode, string icon_name, string description, Gtk.ToggleButton? group) {
+        var button = new Gtk.ToggleButton () {
+            icon_name = icon_name,
+            tooltip_markup = get_tooltip_for_id ((uint32)mode, description),
+            group = group
+        };
+        button.set_data<uint32> ("id", (uint32)mode);
+        button.toggled.connect (on_mode_changed);
+        append (button);
+        return button;
     }
 
     private string get_tooltip_for_id (uint32 id, string description) {
@@ -67,11 +49,11 @@ public class Files.View.Chrome.ViewSwitcher : Gtk.Box {
     }
 
     public void set_mode (uint32 mode) {
-        this.@foreach ((child) => {
+        for (var child = get_first_child (); child != null; child = child.get_next_sibling ()) {
             if (child.get_data<uint32> ("id") == mode) {
-                ((Gtk.RadioButton)child).active = true;
+                ((Gtk.ToggleButton)child).active = true;
                 action.activate (child.get_data<uint32> ("id"));
             }
-        });
+        }
     }
 }

@@ -2173,8 +2173,6 @@ marlin_file_operations_copy_finish (GAsyncResult  *result,
 typedef struct {
     GFile *file;
     gboolean overwrite;
-    gboolean has_position;
-    GdkPoint position;
 } MoveFileCopyFallback;
 
 static MoveFileCopyFallback *

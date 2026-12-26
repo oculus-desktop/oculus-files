@@ -16,7 +16,7 @@
  * Boston, MA 02110-1301, USA.
  */
 
-public class Files.File : GLib.Object {
+public class Files.File : GLib.Object, Marble.FileItem {
     private static GLib.HashTable<GLib.File, Files.File> file_cache;
     private const string UNKNOWN_CONTENT = "unknown";
     public enum IconFlags {
@@ -37,7 +37,6 @@ public class Files.File : GLib.Object {
         "standard::symlink-target,standard::target-uri,access::*,time::*,owner::*,trash::*,unix::*,id::filesystem," +
         "thumbnail::*,mountable::*,metadata::marlin-sort-column-id,metadata::marlin-sort-reversed";
 
-    public signal void changed (); // Only listener is FileConflictDialog
     public signal void destroy ();
 
     public bool is_gone;
@@ -77,7 +76,9 @@ public class Files.File : GLib.Object {
     public string formated_modified = null;
     public string formated_type = null;
     public string tagstype = null;
-    public Gdk.Pixbuf? pix = null;
+    /* The icon or thumbnail at pix_size and pix_scale, kept by update_icon () */
+    public Gdk.Paintable? paintable = null;
+    private bool paintable_is_thumbnail = false;
     public string? custom_icon_name = null;
     public int pix_size = 16;
     public int pix_scale = 1;
@@ -128,6 +129,36 @@ public class Files.File : GLib.Object {
     public bool is_directory = false;
     public bool is_desktop = false;
     public bool is_expanded = false;
+
+    /* Something is being dragged over it: it looks hovered, and shows that it would take the drop */
+    private bool _drop_target = false;
+    public bool drop_target {
+        get {
+            return _drop_target;
+        }
+
+        set {
+            if (value != _drop_target) {
+                _drop_target = value;
+                changed ();
+            }
+        }
+    }
+
+    /* Cannot be chosen at the moment, like a file where a folder is wanted: drawn faint */
+    private bool _unavailable = false;
+    public bool unavailable {
+        get {
+            return _unavailable;
+        }
+
+        set {
+            if (value != _unavailable) {
+                _unavailable = value;
+                changed ();
+            }
+        }
+    }
     [CCode (cname = "can_unmount")]
     public bool _can_unmount;
     public uint thumbstate = Files.File.ThumbState.UNKNOWN;
@@ -445,8 +476,115 @@ public class Files.File : GLib.Object {
         return false;
     }
 
-    public unowned string get_display_name () {
+    /* Marble.FileItem: what a view of the folder shows */
+
+    public string get_display_name () {
         return custom_display_name ?? basename;
+    }
+
+    public GLib.Icon get_icon () {
+        if (custom_icon_name != null) {
+            if (GLib.Path.is_absolute (custom_icon_name)) {
+                return new GLib.FileIcon (GLib.File.new_for_path (custom_icon_name));
+            }
+
+            return new GLib.ThemedIcon (custom_icon_name);
+        }
+
+        if (thumbstate == ThumbState.LOADING || thumbstate == ThumbState.UNKNOWN) {
+            return new GLib.ThemedIcon ("image-loading");
+        }
+
+        if (drop_target) {
+            if (is_directory) {
+                return folder_variant ("-drag-accept");
+            }
+
+            return new GLib.ThemedIcon ("system-run");
+        }
+
+        return icon ?? new GLib.ThemedIcon ("text-x-generic");
+    }
+
+    public GLib.Icon get_open_icon () {
+        if (is_directory && custom_icon_name == null) {
+            return folder_variant ("-open");
+        }
+
+        return get_icon ();
+    }
+
+    /* The folder's own icon with a suffix, or the icon as it is where the theme has no such thing */
+    private GLib.Icon folder_variant (string suffix) {
+        var themed = icon as GLib.ThemedIcon;
+        if (themed == null) {
+            return icon ?? new GLib.ThemedIcon ("folder");
+        }
+
+        string[] names = { themed.get_names ()[0] + suffix };
+        foreach (unowned string name in themed.get_names ()) {
+            names += name;
+        }
+
+        return new GLib.ThemedIcon.from_names (names);
+    }
+
+    public Gdk.Paintable? get_thumbnail (int size, int scale) {
+        if (custom_icon_name != null || thumbstate != ThumbState.READY || thumbnail_path == null) {
+            return null;
+        }
+
+        update_icon (size, scale);
+        return paintable_is_thumbnail ? paintable : null;
+    }
+
+    public string[] get_emblems () {
+        string[] names = {};
+        foreach (unowned string emblem in emblems_list) {
+            names += emblem;
+        }
+
+        return names;
+    }
+
+    public Marble.FileItemState get_state () {
+        var state = Marble.FileItemState.NONE;
+        if (is_hidden) {
+            state |= Marble.FileItemState.HIDDEN;
+        }
+
+        if (is_folder ()) {
+            state |= Marble.FileItemState.FOLDER;
+        }
+
+        if (is_image ()) {
+            state |= Marble.FileItemState.IMAGE;
+        }
+
+        if (drop_target) {
+            state |= Marble.FileItemState.DROP_TARGET;
+        }
+
+        if (unavailable) {
+            state |= Marble.FileItemState.UNAVAILABLE;
+        }
+
+        if (Gdk.Display.get_default () != null &&
+            Files.ClipboardManager.get_for_display ().has_cutted_file (this)) {
+
+            state |= Marble.FileItemState.CUT;
+        }
+
+        return state;
+    }
+
+    public bool get_color_tag (out Gdk.RGBA rgba) {
+        rgba = {};
+        if (color <= 0 || color >= Files.Preferences.TAGS_COLORS.length || Files.Preferences.TAGS_COLORS[color] == null) {
+            return false;
+        }
+
+        return rgba.parse (Files.Preferences.TAGS_COLORS[color]);
     }
 
     public unowned GLib.File get_target_location () {
@@ -469,13 +607,15 @@ public class Files.File : GLib.Object {
         return FileUtils.get_formatted_time_attribute_from_info (info, attr);
     }
 
-    //TODO Is it necessary to refetch the icon if have pix at requested size?
-    public Gdk.Pixbuf? get_icon_pixbuf (int _size, int scale, IconFlags flags = IconFlags.USE_THUMBNAILS) {
-        return get_icon (
+    //TODO Is it necessary to refetch the icon if have the paintable at requested size?
+    public Gdk.Paintable? get_icon_paintable (int _size, int scale, IconFlags flags = IconFlags.USE_THUMBNAILS) {
+        bool is_thumbnail;
+        return lookup_icon_info (
             _size.clamp (16, 512),
             scale,
-            flags
-        ).get_pixbuf_nodefault ();
+            flags,
+            out is_thumbnail
+        ).get_paintable_nodefault ();
     }
 
     public void get_folder_icon_from_uri_or_path () {
@@ -504,7 +644,9 @@ public class Files.File : GLib.Object {
     // This re-fetches the icon even if we already have pixbuf of the same size.
     // Assume dimensions are valid as it is private function
     // Return iconinfo may not be used for view display so do not update pix etc
-    private Files.IconInfo get_icon (int requested_size, int scale, Files.File.IconFlags flags) {
+    private Files.IconInfo lookup_icon_info (int requested_size, int scale, Files.File.IconFlags flags,
+                                             out bool is_thumbnail) {
+        is_thumbnail = false;
         pix_is_final = true;
         Files.IconInfo? iconinfo = null;
         var use_thumbnails = IconFlags.USE_THUMBNAILS in flags;
@@ -524,9 +666,10 @@ public class Files.File : GLib.Object {
 
         if (iconinfo == null && thumbnail_ready) {
             iconinfo = Files.IconInfo.lookup_from_path (thumbnail_path, requested_size, scale, is_remote);
+            is_thumbnail = iconinfo != null && iconinfo.paintable != null;
         }
 
-        if (iconinfo == null || iconinfo.pixbuf == null) {
+        if (iconinfo == null || iconinfo.paintable == null) {
             GLib.Icon? gicon = null;
             if (awaiting_thumbnail) {
                 gicon = new GLib.ThemedIcon ("image-loading");
@@ -537,7 +680,7 @@ public class Files.File : GLib.Object {
 
             if (gicon != null) {
                 iconinfo = Files.IconInfo.lookup (gicon, requested_size, scale, is_remote);
-                if (iconinfo == null || iconinfo.pixbuf == null) {
+                if (iconinfo == null || iconinfo.paintable == null) {
                     iconinfo = Files.IconInfo.get_generic_icon (requested_size, scale);
                 }
             } else {
@@ -749,12 +892,13 @@ public class Files.File : GLib.Object {
                               thumbstate == ThumbState.READY) &&
                               pix_is_final;
 
-        if (pix != null && same_size && valid_thumbnail) {
+        if (paintable != null && same_size && valid_thumbnail) {
             return;
         }
 
-        var iconinfo = get_icon (requested_size, requested_scale, Files.File.IconFlags.USE_THUMBNAILS);
-        pix = iconinfo.get_pixbuf_nodefault ();
+        var iconinfo = lookup_icon_info (requested_size, requested_scale, Files.File.IconFlags.USE_THUMBNAILS,
+                                         out paintable_is_thumbnail);
+        paintable = iconinfo.get_paintable_nodefault ();
         pix_size = requested_size;
         pix_scale = requested_scale;
     }
@@ -1060,8 +1204,8 @@ public class Files.File : GLib.Object {
         const char SORT_LAST_CHAR1 = '.';
         const char SORT_LAST_CHAR2 = '#';
 
-        unowned string name1 = get_display_name ();
-        unowned string name2 = other.get_display_name ();
+        unowned string name1 = custom_display_name ?? basename;
+        unowned string name2 = other.custom_display_name ?? other.basename;
 
         bool sort_last1 = ((name1[0] == SORT_LAST_CHAR1) || (name1[0] == SORT_LAST_CHAR2));
         bool sort_last2 = ((name2[0] == SORT_LAST_CHAR1) || (name2[0] == SORT_LAST_CHAR2));
@@ -1129,6 +1273,8 @@ public class Files.File : GLib.Object {
     // loading of the view e.g. due to color change or after external changes
     // to the file
     private void after_icon_changed () {
+        changed ();
+
         if (directory == null) {
             return;
         }
@@ -1167,6 +1313,8 @@ public class Files.File : GLib.Object {
         owner = null;
         group = null;
         _can_unmount = false;
+        paintable = null;
+        paintable_is_thumbnail = false;
     }
 
     private GLib.FileInfo? query_info () {

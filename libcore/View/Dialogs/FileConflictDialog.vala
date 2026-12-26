@@ -149,8 +149,8 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
             margin_top = 6,
             margin_bottom = 6
         };
-        expander_box.add (rename_entry);
-        expander_box.add (reset_button);
+        expander_box.append (rename_entry);
+        expander_box.append (reset_button);
 
         var expander = new Gtk.Expander.with_mnemonic (_("_Select a new name for the destination")) {
             child = expander_box
@@ -167,7 +167,7 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
         add_button (_("Cancel"), Gtk.ResponseType.CANCEL);
 
         replace_button = (Gtk.Button) add_button (_("Replace"), ResponseType.REPLACE);
-        replace_button.get_style_context ().add_class (Gtk.STYLE_CLASS_DESTRUCTIVE_ACTION);
+        replace_button.add_css_class ("destructive-action");
 
         var comparison_grid = new Gtk.Grid () {
             column_spacing = 6,
@@ -193,12 +193,11 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
         comparison_grid.attach (source_time_label, 2, 7, 1, 1);
 
         var box = new Gtk.Box (VERTICAL, 6);
-        box.add (comparison_grid);
-        box.add (expander);
-        box.add (apply_all_checkbutton);
-        box.show_all ();
+        box.append (comparison_grid);
+        box.append (expander);
+        box.append (apply_all_checkbutton);
 
-        custom_bin.child = box;
+        custom_bin.append (box);
 
         source_type_label.bind_property ("visible", source_type_title_label, "visible");
         destination_type_label.bind_property ("visible", destination_type_title_label, "visible");
@@ -218,13 +217,13 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
              * in the entry.
              */
             if (rename_entry.text != "" && rename_entry.text != conflict_name) {
-                replace_button.hide ();
-                rename_button.show ();
+                replace_button.visible = false;
+                rename_button.visible = true;
                 apply_all_checkbutton.sensitive = false;
                 set_default_response (ResponseType.RENAME);
             } else {
-                replace_button.show ();
-                rename_button.hide ();
+                replace_button.visible = true;
+                rename_button.visible = false;
                 apply_all_checkbutton.sensitive = true;
                 set_default_response (ResponseType.REPLACE);
             }
@@ -243,11 +242,11 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
         apply_all_checkbutton.bind_property ("active", rename_button, "sensitive", GLib.BindingFlags.INVERT_BOOLEAN);
         apply_all_checkbutton.toggled.connect (() => {
             if (apply_all_checkbutton.active && rename_entry.text == "" && rename_entry.text != conflict_name) {
-                replace_button.hide ();
-                rename_button.show ();
+                replace_button.visible = false;
+                rename_button.visible = true;
             } else {
-                rename_button.hide ();
-                replace_button.show ();
+                rename_button.visible = false;
+                replace_button.visible = true;
             }
         });
 
@@ -257,7 +256,18 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
         files.prepend (dest_dir);
 
         call_when_ready = new Files.CallWhenReady (files, file_list_ready_cb);
-        destroy.connect (() => call_when_ready.cancel ());
+    }
+
+    // The files outlive the dialog, which must not stay with them
+    public override void dispose () {
+        if (call_when_ready != null) {
+            call_when_ready.cancel ();
+            call_when_ready = null;
+            source.changed.disconnect (on_source_changed);
+            destination.changed.disconnect (on_destination_changed);
+        }
+
+        base.dispose ();
     }
 
     private void file_list_ready_cb (GLib.List<Files.File> files) {
@@ -272,8 +282,8 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
         }
 
         var should_show_type = src_ftype != dest_ftype;
-        unowned string dest_name = destination.get_display_name ();
-        unowned string dest_dir_name = dest_dir.get_display_name ();
+        var dest_name = destination.get_display_name ();
+        var dest_dir_name = dest_dir.get_display_name ();
         conflict_name = dest_name;
 
         string message_extra;
@@ -309,11 +319,11 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
 
         secondary_label.label = "%s %s".printf (message, message_extra);
 
-        source_image.gicon = source.get_icon_pixbuf (64, get_scale_factor (), Files.File.IconFlags.USE_THUMBNAILS);
+        show_icon (source_image, source);
         source_size_label.label = source.format_size;
         source_time_label.label = source.formated_modified;
 
-        destination_image.gicon = destination.get_icon_pixbuf (64, get_scale_factor (), Files.File.IconFlags.USE_THUMBNAILS);
+        show_icon (destination_image, destination);
         destination_size_label.label = destination.format_size;
         destination_time_label.label = destination.formated_modified;
 
@@ -321,14 +331,12 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
             source_type_label.label = src_ftype;
         } else {
             source_type_label.visible = false;
-            source_type_label.no_show_all = true;
         }
 
         if (should_show_type && dest_ftype != null) {
             destination_type_label.label = dest_ftype;
         } else {
             destination_type_label.visible = false;
-            destination_type_label.no_show_all = true;
         }
 
         /* Populate the entry */
@@ -338,13 +346,19 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
             replace_button.label = _("Merge");
         }
 
-        source.changed.connect (() => {
-            source_image.gicon = source.get_icon_pixbuf (64, get_scale_factor (), Files.File.IconFlags.USE_THUMBNAILS);
-        });
+        source.changed.connect (on_source_changed);
+        destination.changed.connect (on_destination_changed);
+    }
 
-        destination.changed.connect (() => {
-            destination_image.gicon = destination.get_icon_pixbuf (64, get_scale_factor (),
-                                                                   Files.File.IconFlags.USE_THUMBNAILS);
-        });
+    private void show_icon (Gtk.Image image, Files.File file) {
+        image.paintable = file.get_icon_paintable (64, get_scale_factor (), Files.File.IconFlags.USE_THUMBNAILS);
+    }
+
+    private void on_source_changed () {
+        show_icon (source_image, source);
+    }
+
+    private void on_destination_changed () {
+        show_icon (destination_image, destination);
     }
 }

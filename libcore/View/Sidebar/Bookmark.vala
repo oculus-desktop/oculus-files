@@ -29,7 +29,7 @@ namespace Files {
         public Files.File gof_file { get; private set; }
 
         public string basename {
-            get { return gof_file.get_display_name (); }
+            owned get { return gof_file.get_display_name (); }
         }
 
         public string uri {

@@ -1,5 +1,6 @@
-granite
-gtk+-3.0
+granite-9
+gtk4
+marble-9
 gio-2.0
 gee-0.8
 gmodule-2.0
