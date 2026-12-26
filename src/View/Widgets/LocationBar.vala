@@ -424,7 +424,7 @@ namespace Files.View.Chrome {
             }
 
             set_search_mode (false);
-            bar.start_editing (null, false);
+            bar.start_editing (null, true);
             return true;
         }
 
