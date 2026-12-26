@@ -182,15 +182,16 @@ public class Files.View.Window : Gtk.ApplicationWindow, Files.View.ViewHost {
         }
 
         loading_uri.connect (update_labels);
-        present ();
     }
 
     private void build_window () {
         button_back = new View.Chrome.ButtonWithMenu ("go-previous-symbolic");
         button_back.add_css_class ("flat");
+        button_back.add_css_class ("large-icons");
 
         button_forward = new View.Chrome.ButtonWithMenu ("go-next-symbolic");
         button_forward.add_css_class ("flat");
+        button_forward.add_css_class ("large-icons");
 
         if (Gtk.Widget.get_default_direction () == Gtk.TextDirection.RTL) {
             button_back.tooltip_markup = Granite.markup_accel_tooltip ({"<Alt>Right"}, _("Previous"));
@@ -371,7 +372,9 @@ public class Files.View.Window : Gtk.ApplicationWindow, Files.View.ViewHost {
     }
 
     private unowned Adw.TabView? on_create_window () {
-        return new Window (marlin_app).tab_view;
+        var window = new Window (marlin_app);
+        window.present ();
+        return window.tab_view;
     }
 
     private void on_page_attached (Adw.TabPage page, int position) {

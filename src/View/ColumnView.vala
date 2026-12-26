@@ -72,6 +72,7 @@ public class Files.ColumnView : Files.AbstractDirectoryView {
         columns = create_columns (model, name_sorter);
         columns.empty_text = slot.get_empty_message ();
         columns.folder_opened.connect (on_folder_opened);
+        model.subdirectory_unloaded.connect (on_subdirectory_unloaded);
         watch_columns ();
         Files.Preferences.get_default ().notify["show-file-preview"].connect (update_preview);
         update_preview ();
@@ -419,9 +420,5 @@ public class Files.ColumnView : Files.AbstractDirectoryView {
         Files.Preferences.get_default ().notify["show-file-preview"].disconnect (update_preview);
         columns.set_preview (null);
         base.close ();
-    }
-
-    construct {
-        model.subdirectory_unloaded.connect (on_subdirectory_unloaded);
     }
 }

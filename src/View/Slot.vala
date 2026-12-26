@@ -111,7 +111,7 @@ namespace Files.View {
         private void on_active () {
             if (!is_active) {
                 is_active = true;
-                dir_view.focus_view ();
+                grab_focus ();
             }
         }
 
@@ -286,8 +286,24 @@ namespace Files.View {
             return mode == ViewMode.MILLER_COLUMNS ? uri : null;
         }
 
+        private bool focus_pending = false;
+
         public override void grab_focus () {
-            dir_view.focus_view ();
+            /* The view can take the keyboard once it is on screen */
+            if (dir_view.get_mapped ()) {
+                dir_view.focus_view ();
+            } else if (!focus_pending) {
+                focus_pending = true;
+                dir_view.map.connect (on_view_mapped);
+            }
+        }
+
+        private void on_view_mapped () {
+            dir_view.map.disconnect (on_view_mapped);
+            focus_pending = false;
+            if (is_active) {
+                dir_view.focus_view ();
+            }
         }
 
         public override void zoom_in () {

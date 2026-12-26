@@ -48,5 +48,5 @@ restore-tabs=false
 EOF
 
 export GSETTINGS_SCHEMA_DIR=$STAGE/share/glib-2.0/schemas XDG_DATA_DIRS=$STAGE/share:/usr/share
-export LD_LIBRARY_PATH=$STAGE/lib:$STAGE/lib64${MARBLE_PREFIX:+:$MARBLE_PREFIX/lib}
-exec "$STAGE/bin/com.oculusdesktop.files" "$@"
+export LD_LIBRARY_PATH=$STAGE/lib:$STAGE/lib64${MARBLE_PREFIX:+:$MARBLE_PREFIX/lib:$MARBLE_PREFIX/lib64}
+exec ${WRAP:-} "$STAGE/bin/com.oculusdesktop.files" "$@"

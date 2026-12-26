@@ -1,4 +1,9 @@
-/*FIXME: Remove list styles in Gtk4*/
+/* The header bar is as tall as it was with GTK 3; Marble's navigation bar alone would make it 40 */
+headerbar.navigation-header,
+headerbar.navigation-header > windowhandle > box {
+    min-height: 44px;
+}
+
 list.rich-list > row {
     padding: 6px;
     min-height: 32px;
@@ -14,7 +19,7 @@ list.rich-list button.toggle {
 
 list:not(.horizontal) row.separator,
 list.separators:not(.horizontal) > row:not(.separator) + row:not(.separator) {
-    border-top: 1px solid @menu_separator;
+    border-top: 1px solid @borders;
 }
 
 list.boxed-list {

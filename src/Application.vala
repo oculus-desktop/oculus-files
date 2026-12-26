@@ -158,7 +158,7 @@ public class Files.Application : Gtk.Application {
         app_provider.load_from_resource ("/com/oculusdesktop/files/Application.css");
 
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), app_provider,
-                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 
         var quit_action = new SimpleAction ("quit", null);
         quit_action.activate.connect (quit);
