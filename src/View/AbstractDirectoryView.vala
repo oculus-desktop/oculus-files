@@ -169,6 +169,9 @@ namespace Files {
         private int thumbnail_request = -1;
         private uint thumbnail_source_id = 0;
         private uint freeze_source_id = 0;
+        private uint start_renaming_source_id = 0;
+        /* Set once close () has run. The slot may be freed afterwards, so nothing may read it then */
+        private bool is_closed = false;
         private Thumbnailer thumbnailer = null;
 
         /* Free space signal support */
@@ -1128,6 +1131,10 @@ namespace Files {
         public void after_trash_or_delete () {
             /* Need to use Idle else cursor gets reset to null after setting to delete_path */
             Idle.add (() => {
+                if (is_closed) {
+                    return GLib.Source.REMOVE;
+                }
+
                 update_no_files_labels ();
                 set_cursor (deleted_path, false, false, false);
                 unblock_directory_monitor ();
@@ -1138,9 +1145,10 @@ namespace Files {
 
         private void unblock_directory_monitor () {
             /* Using an idle stops two file deleted/added signals being received (one via the file monitor
-             * and one via marlin-file-changes. */
+             * and one via marlin-file-changes. The directory is shared, so this happens even if the view closes. */
+            var directory = slot.directory;
             GLib.Idle.add_full (GLib.Priority.LOW, () => {
-                slot.directory.unblock_monitor ();
+                directory.unblock_monitor ();
                 return GLib.Source.REMOVE;
             });
         }
@@ -1483,6 +1491,10 @@ namespace Files {
             set_should_thumbnail ();
             // Wait for view to draw so thumbnails and color tags displayed on first sight
             Idle.add (() => {
+                if (is_closed) {
+                    return Source.REMOVE;
+                }
+
                 update_no_files_labels ();
                 thaw_tree ();
                 schedule_thumbnail_color_tag_timeout ();
@@ -3503,7 +3515,9 @@ namespace Files {
             if (new_file != null) {
                 selected_files_invalid = true;
                 Idle.add (() => {
-                    if (model.sort_pending) {
+                    if (is_closed) {
+                        return Source.REMOVE;
+                    } else if (model.sort_pending) {
                         return Source.CONTINUE;
                     } else {
                         select_and_scroll_to_gof_file (new_file);
@@ -3790,7 +3804,7 @@ namespace Files {
              * so that file to be renamed is on screen.  This avoids the renaming being
              * cancelled */
             set_cursor_on_cell (path, name_renderer as Gtk.CellRenderer, false, false);
-            GLib.Timeout.add (50, () => {
+            start_renaming_source_id = GLib.Timeout.add (50, () => {
                 /* Wait until view stops scrolling before starting to rename (up to 1 second)
                  * Scrolling is deemed to have stopped when the starting visible path is stable
                  * over two cycles */
@@ -3809,6 +3823,7 @@ namespace Files {
                 }
 
                 /* set cursor_on_cell also triggers editing-started */
+                start_renaming_source_id = 0;
                 name_renderer.editable = true;
                 set_cursor_on_cell (path, name_renderer as Gtk.CellRenderer, true, false);
                 return GLib.Source.REMOVE;
@@ -3870,7 +3885,7 @@ namespace Files {
         }
 
         protected void update_selected_files_and_menu () {
-            if (selected_files_invalid) {
+            if (selected_files_invalid && !is_closed) {
                 selected_files = null;
 
                 var selected_count = get_selected_files_from_model (out selected_files);
@@ -3918,7 +3933,11 @@ namespace Files {
             cancel ();
             /* It reads the slot, which may be gone by the time it would run */
             cancel_timeout (ref no_files_label_timeout_id);
+            cancel_timeout (ref freeze_source_id);
+            cancel_timeout (ref start_renaming_source_id);
             unselect_all ();
+            disconnect_directory_handlers (slot.directory);
+            is_closed = true;
         }
 
         protected void invert_selection () {

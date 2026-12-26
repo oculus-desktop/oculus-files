@@ -187,6 +187,14 @@ namespace Files.View {
             disconnect_slot_signals (view);
             disconnect_window_signals ();
             view.close ();
+            cancel_statusbar ();
+        }
+
+        /* Its delayed update holds the view's list of selected files, which does not outlive the view */
+        private void cancel_statusbar () {
+            if (overlay_statusbar != null) {
+                overlay_statusbar.cancel ();
+            }
         }
 
         public bool go_up () {
@@ -275,6 +283,7 @@ namespace Files.View {
             store_selection ();
             /* Make sure async loading and thumbnailing are cancelled and signal handlers disconnected */
             disconnect_slot_signals (view);
+            cancel_statusbar ();
             add_view (mode, loc ?? location);
             /* Slot is created inactive so we activate now since we must be the current tab
              * to have received a change mode instruction */

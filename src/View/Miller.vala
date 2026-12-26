@@ -638,14 +638,26 @@ namespace Files.View {
         public override void close () {
             current_slot = null;
 
+            var root_slot = slot_list.first ().data;
+            truncate_list_after_slot (root_slot); // Leaves the first column open
+            disconnect_slot_signals (root_slot);
+            root_slot.close ();
+
+            /* Last, as truncating schedules a scroll */
             if (scroll_to_slot_timeout_id > 0) {
                 GLib.Source.remove (scroll_to_slot_timeout_id);
+                scroll_to_slot_timeout_id = 0;
             }
             if (total_width_timeout_id > 0) {
                 GLib.Source.remove (total_width_timeout_id);
+                total_width_timeout_id = 0;
+            }
+            if (draw_file_details_timeout_id > 0) {
+                GLib.Source.remove (draw_file_details_timeout_id);
+                draw_file_details_timeout_id = 0;
             }
 
-            truncate_list_after_slot (slot_list.first ().data);
+            cancel_animation ();
         }
 
         public override bool set_all_selected (bool all) {
