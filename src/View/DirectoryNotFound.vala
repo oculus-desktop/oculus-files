@@ -19,46 +19,49 @@
 ***/
 
 namespace Files.View {
-    public class DirectoryNotFound : Files.View.Welcome {
-        public Directory dir_saved;
-        public ViewContainer ctab;
+    public class DirectoryNotFound : Gtk.Box {
+        private Directory dir_saved;
 
         public DirectoryNotFound (Directory dir, ViewContainer tab) {
-            base (_("This Folder Does Not Exist"),
-                  _("The folder \"%s\" can't be found.").printf (dir.location.get_basename ()));
-
-            append ("folder-new", _("Create"), _("Create the folder \"%s\"").printf (dir.location.get_basename ()));
-
             dir_saved = dir;
-            ctab = tab;
+            var name = dir.location.get_basename ();
+            var placeholder = new Granite.Placeholder (_("This Folder Does Not Exist")) {
+                description = _("The folder \"%s\" can't be found.").printf (name),
+                hexpand = true
+            };
 
-            this.activated.connect ((index) => {
-                bool success = false;
+            var button = placeholder.append_button (new ThemedIcon ("folder-new"), _("Create"),
+                                                    _("Create the folder \"%s\"").printf (name));
+            button.clicked.connect (on_create);
+            append (placeholder);
+        }
 
-                try {
-                    success = dir.location.make_directory_with_parents (null);
-                } catch (Error e) {
-                    if (e is IOError.EXISTS) {
-                        success = true;
-                    } else {
-                        var dialog = new Granite.MessageDialog (
-                            _("Failed to create the folder"),
-                            e.message,
-                            new ThemedIcon ("dialog-error"),
-                            Gtk.ButtonsType.CLOSE
-                        );
+        private void on_create () {
+            bool success = false;
 
-                        dialog.response.connect (dialog.destroy);
-                        dialog.present ();
-                    }
+            try {
+                success = dir_saved.location.make_directory_with_parents (null);
+            } catch (Error e) {
+                if (e is IOError.EXISTS) {
+                    success = true;
+                } else {
+                    var dialog = new Granite.MessageDialog (
+                        _("Failed to create the folder"),
+                        e.message,
+                        new ThemedIcon ("dialog-error"),
+                        Gtk.ButtonsType.CLOSE
+                    ) {
+                        transient_for = get_root () as Gtk.Window
+                    };
+
+                    dialog.response.connect (dialog.destroy);
+                    dialog.present ();
                 }
+            }
 
-                if (success) {
-                    get_action_group ("win").activate_action ("refresh", null);
-                }
-            });
-
-            show_all ();
+            if (success) {
+                activate_action ("win.refresh", null);
+            }
         }
     }
 }

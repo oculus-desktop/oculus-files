@@ -105,6 +105,10 @@ namespace Files.View {
 
         public Gtk.Widget? content {
             set {
+                if (content_item == value) {
+                    return;
+                }
+
                 if (content_item != null) {
                     remove (content_item);
                 }
@@ -112,8 +116,8 @@ namespace Files.View {
                 content_item = value;
 
                 if (content_item != null) {
-                    add (content_item);
-                    content_item.show_all ();
+                    content_item.hexpand = content_item.vexpand = true;
+                    append (content_item);
                 }
             }
             get {
@@ -142,7 +146,7 @@ namespace Files.View {
         private Browser browser;
         private GLib.List<GLib.File>? selected_locations = null;
 
-        private Gtk.GestureMultiPress button_controller;
+        private Gtk.GestureClick button_controller;
 
         public signal void tab_name_changed (string tab_name);
         public signal void loading (bool is_loading);
@@ -156,13 +160,14 @@ namespace Files.View {
                 is_loading = loading;
             });
 
-            // Capture special mouse buttons before propagating to DirectorVview and Gtk.TreeView
-            button_controller = new Gtk.GestureMultiPress (this) {
+            // Capture special mouse buttons before they reach the view
+            button_controller = new Gtk.GestureClick () {
                 button = 0,
                 propagation_phase = CAPTURE
             };
 
             button_controller.pressed.connect (on_button_pressed_event);
+            add_controller (button_controller);
         }
 
         ~ViewContainer () {
@@ -246,14 +251,15 @@ namespace Files.View {
                 }
             }
 
-            if (mode == ViewMode.MILLER_COLUMNS) {
-                this.view = new Miller (loc, this);
-            } else {
-                this.view = new Slot (loc, this, mode);
+            var new_slot = new Slot (loc, this, mode);
+            this.view = new_slot;
+
+            if (overlay_statusbar != null) {
+                overlay_statusbar.cancel ();
             }
 
             overlay_statusbar = new View.OverlayBar (view.overlay) {
-                no_show_all = true
+                visible = false
             };
 
             view.active.connect (on_slot_active);
@@ -261,8 +267,7 @@ namespace Files.View {
             view.new_container_request.connect (on_slot_new_container_request);
             view.selection_changed.connect (on_slot_selection_changed);
             view.directory_loaded.connect (on_slot_directory_loaded);
-
-            show_all ();
+            new_slot.current_directory_changed.connect (on_current_directory_changed);
 
             /* NOTE: slot is created inactive to avoid bug during restoring multiple tabs
              * The slot becomes active when the tab becomes current */
@@ -304,6 +309,12 @@ namespace Files.View {
             aslot.new_container_request.disconnect (on_slot_new_container_request);
             aslot.selection_changed.disconnect (on_slot_selection_changed);
             aslot.directory_loaded.disconnect (on_slot_directory_loaded);
+            ((Slot) aslot).current_directory_changed.disconnect (on_current_directory_changed);
+        }
+
+        private void on_current_directory_changed () {
+            refresh_slot_info (slot.location);
+            browser.record_uri (slot.uri);
         }
 
         private void on_slot_active (Files.AbstractSlot aslot, bool scroll, bool animate) {
@@ -375,7 +386,7 @@ namespace Files.View {
             }
 
             this.tab_name = tab_name;
-            overlay_statusbar.hide ();
+            overlay_statusbar.visible = false;
         }
 
 
@@ -384,53 +395,47 @@ namespace Files.View {
             /* First deal with all cases where directory could not be loaded */
             if (!can_show_folder) {
                 if (dir.is_recent && !Files.Preferences.get_default ().remember_history) {
-                    content = new View.PrivacyModeOn (this);
+                    content = new View.PrivacyModeOn ();
                 } else if (!dir.file.exists) {
                     if (!dir.is_trash) {
-                        content = new DirectoryNotFound (slot.directory, this);
+                        content = new View.DirectoryNotFound (slot.directory, this);
                     } else {
-                        content = new Welcome (
-                            _("This Folder Does Not Exist"),
-                            _("You cannot create a folder here.")
-                        );
+                        content = new Granite.Placeholder (_("This Folder Does Not Exist")) {
+                            description = _("You cannot create a folder here.")
+                        };
                     }
                 } else if (!dir.network_available) {
-                    content = new Welcome (
-                        _("The network is unavailable"),
-                        "%s\n\n%s".printf (
+                    content = new Granite.Placeholder (_("The network is unavailable")) {
+                        description = "%s\n\n%s".printf (
                             _("A working network is needed to reach this folder"),
                             dir.last_error_message
                         )
-                    );
+                    };
                 } else if (dir.permission_denied) {
-                    content = new Welcome (
-                        _("This Folder Does Not Belong to You"),
-                        _("You don't have permission to view this folder.")
-                    );
+                    content = new Granite.Placeholder (_("This Folder Does Not Belong to You")) {
+                        description = _("You don't have permission to view this folder.")
+                    };
                 } else if (!dir.file.is_connected) {
-                    content = new Welcome (
-                        _("Unable to Mount Folder"),
-                        "%s\n\n%s".printf (
+                    content = new Granite.Placeholder (_("Unable to Mount Folder")) {
+                        description = "%s\n\n%s".printf (
                             _("Could not connect to the server for this folder."),
                             dir.last_error_message
                         )
-                    );
+                    };
                 } else if (slot.directory.state == Directory.State.TIMED_OUT) {
-                    content = new Welcome (
-                        _("Unable to Display Folder Contents"),
-                        "%s\n\n%s".printf (
+                    content = new Granite.Placeholder (_("Unable to Display Folder Contents")) {
+                        description = "%s\n\n%s".printf (
                             _("The operation timed out."),
                             dir.last_error_message
                         )
-                    );
+                    };
                 } else {
-                    content = new Welcome (
-                        _("Unable to Show Folder"),
-                        "%s\n\n%s".printf (
+                    content = new Granite.Placeholder (_("Unable to Show Folder")) {
+                        description = "%s\n\n%s".printf (
                             _("The server for this folder could not be located."),
                             dir.last_error_message
                         )
-                    );
+                    };
                 }
             /* Now deal with cases where file (s) within the loaded folder has to be selected */
             } else if (selected_locations != null) {
@@ -517,7 +522,7 @@ namespace Files.View {
             }
 
             /* Using file_a.equal (file_b) can fail to detect equivalent locations */
-            if (!(view is Miller) && FileUtils.same_location (uri, loc.get_uri ())) {
+            if (view_mode != ViewMode.MILLER_COLUMNS && FileUtils.same_location (uri, loc.get_uri ())) {
                 return;
             }
 
@@ -602,8 +607,8 @@ namespace Files.View {
             is_frozen = false;
             if (can_show_folder && view != null) {
                 view.grab_focus ();
-            } else {
-                content.grab_focus ();
+            } else if (content != null) {
+                content.child_focus (Gtk.DirectionType.TAB_FORWARD);
             }
         }
 
@@ -611,17 +616,15 @@ namespace Files.View {
             AbstractSlot aslot,
             GLib.List<unowned Files.File> files
         ) {
-            overlay_statusbar.selection_changed (files, aslot is Miller);
+            overlay_statusbar.selection_changed (files, view_mode == ViewMode.MILLER_COLUMNS);
             if (chooser != null) {
                 chooser.selection_changed ();
             }
         }
 
         private void on_button_pressed_event (int n_press, double x, double y) {
-            Gdk.ModifierType state;
             var button = button_controller.get_current_button ();
-            Gtk.get_current_event_state (out state);
-            var mods = state & Gtk.accelerator_get_default_mod_mask ();
+            var mods = button_controller.get_current_event_state () & Gtk.accelerator_get_default_mod_mask ();
             switch (button) {
                 /* Extra mouse button actions */
                 case 6:

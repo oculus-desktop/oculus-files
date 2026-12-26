@@ -18,7 +18,7 @@
 ***/
 
 namespace Files.View {
-    public class OverlayBar : Granite.Widgets.OverlayBar {
+    public class OverlayBar : Granite.OverlayBar {
         const int IMAGE_LOADER_BUFFER_SIZE = 8192;
         const int STATUS_UPDATE_DELAY = 200;
         Cancellable? cancellable = null;
@@ -41,7 +41,6 @@ namespace Files.View {
             buffer = new uint8[IMAGE_LOADER_BUFFER_SIZE];
             label = "";
             hide.connect (cancel);
-            show_all ();
         }
 
         ~OverlayBar () {
@@ -149,7 +148,7 @@ namespace Files.View {
                     string? type = goffile.content_type;
 
                     if (goffile.format_size == "" ) { /* No need to keep recalculating the formatted size. */
-                        goffile.format_size = format_size (PropertiesWindow.file_real_size (goffile));
+                        goffile.format_size = format_size (DetailsColumn.file_real_size (goffile));
                     }
 
                     ///TRANSLATORS arguments are in order: filename, formatted filetype, formatted filesize
@@ -291,7 +290,7 @@ namespace Files.View {
                         folders_count++;
                     } else {
                         files_count++;
-                        files_size += PropertiesWindow.file_real_size (gof);
+                        files_size += DetailsColumn.file_real_size (gof);
                     }
                 } else {
                     warning ("Null file found in OverlayBar scan_list - this should not happen");

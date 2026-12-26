@@ -18,14 +18,16 @@
 
 
 namespace Files.View {
+    /**
+     * A view of one folder. In the column view the slot covers the whole chain of open folders: it loads the
+     * root one, and its directory is the deepest one open.
+     */
     public class Slot : Files.AbstractSlot {
         public unowned View.ViewContainer ctab { get; construct; }
         public ViewMode mode { get; construct; }
 
-        private int preferred_column_width;
         private Files.AbstractDirectoryView? dir_view = null;
         private uint reload_timeout_id = 0;
-        private uint path_change_timeout_id = 0;
         private bool original_reload_request = false;
 
         private const string EMPTY_MESSAGE = _("This Folder does not contain any files");
@@ -33,16 +35,10 @@ namespace Files.View {
         private const string EMPTY_RECENT_MESSAGE = _("There Are No Recent Files");
         private const string DENIED_MESSAGE = _("Access Denied");
 
-        public bool is_active {get; protected set;}
-        public int displayed_files_count {
-            get {
-                if (directory != null && directory.state == Directory.State.LOADED) {
-                    return (int)(directory.displayed_files_count);
-                }
+        /* The folder whose files fill the view */
+        public Files.Directory directory_to_show { get; private set; }
 
-                return -1;
-            }
-        }
+        public bool is_active {get; protected set;}
 
         public unowned View.ViewHost? window {
             get { return ctab.window; }
@@ -50,8 +46,10 @@ namespace Files.View {
 
         public override bool is_frozen {
             set {
-                dir_view.is_frozen = value;
-                frozen_changed (value);
+                if (dir_view != null) {
+                    dir_view.is_frozen = value;
+                    frozen_changed (value);
+                }
             }
 
             get {
@@ -61,18 +59,14 @@ namespace Files.View {
 
         public override bool locked_focus {
             get {
-                return dir_view.renaming;
+                return dir_view != null && dir_view.renaming;
             }
         }
 
         public signal void frozen_changed (bool freeze);
         public signal void folder_deleted (Files.File file, Directory parent);
-
-        /* Support for multi-slot view (Miller)*/
-        public Gtk.Box colpane;
-        public Gtk.Paned hpane;
-        public signal void miller_slot_request (GLib.File file, bool make_root);
-        public signal void size_change ();
+        /* The column view opened or closed a folder */
+        public signal void current_directory_changed ();
 
         public Slot (GLib.File _location, View.ViewContainer _ctab, ViewMode _mode) {
             Object (
@@ -83,79 +77,52 @@ namespace Files.View {
         }
 
         construct {
+            directory_to_show = directory;
             switch (mode) {
                 case ViewMode.MILLER_COLUMNS:
                     dir_view = new Files.ColumnView (this);
                     break;
 
-                case ViewMode.LIST:;
+                case ViewMode.LIST:
                     dir_view = new Files.ListView (this);
                     break;
 
-                case ViewMode.ICON:
+                default:
                     dir_view = new Files.IconView (this);
                     break;
-
-                default:
-                    break;
             }
 
-            /* Miller View creates its own overlay and handles packing of the directory view */
-            if (mode != ViewMode.MILLER_COLUMNS) {
-                add_overlay_widget (dir_view);
-            }
-
+            add_overlay_widget (dir_view);
             connect_dir_signals ();
-            connect_dir_view_signals ();
-            connect_slot_signals ();
+            dir_view.path_change_request.connect (on_dir_view_path_change_request);
+            dir_view.selection_changed.connect (on_dir_view_selection_changed);
+            active.connect (on_active);
+            inactive.connect (on_inactive);
+            folder_deleted.connect (on_folder_deleted);
 
             is_active = false;
             is_frozen = true;
-            preferred_column_width = Files.column_view_settings.get_int ("preferred-column-width");
-            width = preferred_column_width;
         }
 
         ~Slot () {
             debug ("Slot %i destruct", slot_number);
-            // Ensure dir view does not redraw with invalid slot, causing a crash
-            dir_view.destroy ();
         }
 
-        private void connect_slot_signals () {
-            active.connect (() => {
-                if (is_active) {
-                    return;
-                }
-
+        private void on_active () {
+            if (!is_active) {
                 is_active = true;
-                dir_view.grab_focus ();
-            });
-
-            inactive.connect (() => {
-                is_active = false;
-            });
-
-            folder_deleted.connect ((file, dir) => {
-                if (window != null) {
-                    ((Files.Application)(window.application)).folder_deleted (file.location);
-                }
-            });
+                dir_view.focus_view ();
+            }
         }
 
-        private void connect_dir_view_signals () {
-            dir_view.path_change_request.connect (on_dir_view_path_change_request);
-            dir_view.size_allocate.connect (on_dir_view_size_allocate);
-            dir_view.selection_changed.connect (on_dir_view_selection_changed);
+        private void on_inactive () {
+            is_active = false;
         }
 
-        private void disconnect_dir_view_signals () {
-            dir_view.path_change_request.disconnect (on_dir_view_path_change_request);
-            dir_view.size_allocate.disconnect (on_dir_view_size_allocate);
-            dir_view.selection_changed.disconnect (on_dir_view_selection_changed);
-        }
-
-        private void on_dir_view_size_allocate (Gtk.Allocation alloc) {
-            width = alloc.width;
+        private void on_folder_deleted (Files.File file, Directory parent) {
+            if (window != null) {
+                ((Files.Application)(window.application)).folder_deleted (file.location);
+            }
         }
 
         private void on_dir_view_selection_changed (GLib.List<Files.File> files) {
@@ -163,53 +130,31 @@ namespace Files.View {
         }
 
         private void connect_dir_signals () {
-            directory.done_loading.connect (on_directory_done_loading);
-            directory.need_reload.connect (on_directory_need_reload);
+            directory_to_show.done_loading.connect (on_directory_done_loading);
+            directory_to_show.need_reload.connect (on_directory_need_reload);
         }
 
         private void disconnect_dir_signals () {
-            directory.done_loading.disconnect (on_directory_done_loading);
-            directory.need_reload.disconnect (on_directory_need_reload);
+            directory_to_show.done_loading.disconnect (on_directory_done_loading);
+            directory_to_show.need_reload.disconnect (on_directory_need_reload);
+        }
+
+        public void set_current_directory (Files.Directory current) {
+            if (current != directory) {
+                directory = current;
+                current_directory_changed ();
+            }
         }
 
         private void on_directory_done_loading (Directory dir) {
             directory_loaded (dir);
-
-            /*  Column View requires slots to determine their own width (other views' width determined by Window */
-            if (mode == ViewMode.MILLER_COLUMNS) {
-                //TODO See if need to adjust width now using stack to show empty message
-                if (dir.is_empty ()) { /* No files in the file cache */
-                    Pango.Rectangle extents;
-                    var layout = dir_view.create_pango_layout (null);
-                    layout.set_markup (get_empty_message (), -1);
-                    layout.get_extents (null, out extents);
-                    width = (int) Pango.units_to_double (extents.width);
-                } else {
-                    width = preferred_column_width;
-                }
-
-                width += dir_view.icon_size + 64; /* allow some extra room for icon padding and right margin*/
-
-                /* Allow extra room for MESSAGE_CLASS styling of special messages */
-                if (dir.is_empty () || dir.permission_denied) {
-                    width += width;
-                }
-
-                size_change ();
-                hpane.set_position (width);
-                colpane.show_all ();
-
-                if (colpane.get_realized ()) {
-                    colpane.queue_draw ();
-                }
-            }
-
             is_frozen = false;
         }
 
         private void on_directory_need_reload (Directory dir, bool original_request) {
             if (!is_frozen) {
                 ctab.prepare_reload (); // Save selection
+                directory = directory_to_show;
                 dir_view.prepare_reload (dir); /* clear model but do not change directory */
                 /* view and slot are unfrozen when done loading signal received */
                 is_frozen = true;
@@ -236,20 +181,18 @@ namespace Files.View {
                 return;
             }
 
-            reload_timeout_id = Timeout.add (100, () => {
-                directory.reload ();
-                reload_timeout_id = 0;
-                return GLib.Source.REMOVE;
-            });
+            reload_timeout_id = Timeout.add (100, on_reload_timeout);
+        }
+
+        private bool on_reload_timeout () {
+            reload_timeout_id = 0;
+            directory_to_show.reload ();
+            return GLib.Source.REMOVE;
         }
 
         private void on_dir_view_path_change_request (GLib.File loc, Files.OpenFlag flag, bool make_root) {
             if (flag == 0) { /* make view in existing container */
-                if (mode == ViewMode.MILLER_COLUMNS) {
-                    miller_slot_request (loc, make_root); /* signal to parent MillerView */
-                } else {
-                    user_path_change_request (loc, make_root); /* Handle ourselves */
-                }
+                user_path_change_request (loc, make_root);
             } else {
                 new_container_request (loc, flag);
             }
@@ -257,76 +200,66 @@ namespace Files.View {
 
         public override void user_path_change_request (GLib.File loc, bool make_root = true) {
         /** Only this function must be used to change or reload the path **/
-            var old_dir = directory;
-            if (directory != null) {
-                disconnect_dir_signals ();
+            var columns = dir_view as Files.ColumnView;
+            if (!make_root && columns != null && columns.open_path (loc)) {
+                return;
             }
 
+            var old_dir = directory_to_show;
+            disconnect_dir_signals ();
             location = loc;
+            directory_to_show = directory;
             connect_dir_signals ();
             path_changed ();
             /* ViewContainer listens to this signal takes care of updating appearance */
-            dir_view.change_directory (old_dir, directory);
+            dir_view.change_directory (old_dir, directory_to_show);
             initialize_directory ();
         }
 
         public override void initialize_directory () {
-            if (directory.is_loading ()) {
+            if (directory_to_show.is_loading ()) {
                 /* This can happen when restoring duplicate tabs */
                 debug ("Slot.initialize_directory () called when directory already loading - ignoring");
                 return;
             }
             /* view and slot are unfrozen when done loading signal received */
             is_frozen = true;
-            directory.init ();
+            directory_to_show.init ();
         }
 
         public override void reload (bool non_local_only = false) {
-            if (!non_local_only || !directory.is_local) {
+            if (!non_local_only || !directory_to_show.is_local) {
                 original_reload_request = true;
                 /* Propagate reload signal to any other slot showing this directory indicating it is not
                  * the original signal */
-                directory.need_reload (false);
+                directory_to_show.need_reload (false);
             }
         }
 
         public override bool set_all_selected (bool select_all) {
-            if (dir_view != null) {
-                if (select_all) {
-                    dir_view.select_all ();
-                } else {
-                    dir_view.unselect_all ();
-                }
-                return true;
+            if (select_all) {
+                dir_view.select_all ();
             } else {
-                return false;
+                dir_view.unselect_all ();
             }
+
+            return true;
         }
 
         public override unowned GLib.List<Files.File>? get_selected_files () {
-            if (dir_view != null) {
-                return dir_view.get_selected_files ();
-            } else {
-                return null;
-            }
+            return dir_view.get_selected_files ();
         }
 
         public override void select_glib_files (GLib.List<GLib.File> files, GLib.File? focus_location) {
-            if (dir_view != null) {
-                dir_view.select_glib_files_when_thawed (files, focus_location);
-            }
+            dir_view.select_glib_files_when_thawed (files, focus_location);
         }
 
         public void select_gof_file (Files.File gof) {
-            if (dir_view != null) {
-                dir_view.select_gof_file (gof);
-            }
+            dir_view.select_gof_file (gof);
         }
 
         public override void focus_first_for_empty_selection (bool select = true) {
-            if (dir_view != null) {
-                dir_view.focus_first_for_empty_selection (select);
-            }
+            dir_view.focus_first_for_empty_selection (select);
         }
 
         public override void set_active_state (bool set_active, bool animate = true) {
@@ -345,83 +278,67 @@ namespace Files.View {
             return dir_view;
         }
 
+        public override string? get_root_uri () {
+            return directory_to_show.file.uri;
+        }
+
+        public override string? get_tip_uri () {
+            return mode == ViewMode.MILLER_COLUMNS ? uri : null;
+        }
+
         public override void grab_focus () {
-            if (dir_view != null) {
-                dir_view.grab_focus ();
-            }
+            dir_view.focus_view ();
         }
 
         public override void zoom_in () {
-            if (dir_view != null) {
-                dir_view.zoom_in ();
-            }
+            dir_view.zoom_in ();
         }
 
         public override void zoom_out () {
-            if (dir_view != null) {
-                dir_view.zoom_out ();
-            }
+            dir_view.zoom_out ();
         }
 
         public override void zoom_normal () {
-            if (dir_view != null) {
-                dir_view.zoom_normal ();
-            }
+            dir_view.zoom_normal ();
         }
 
         public override void close () {
             debug ("SLOT close %s", uri);
-            cancel_timeouts ();
-
-            if (directory != null) {
-                directory.cancel ();
-                disconnect_dir_signals ();
+            if (reload_timeout_id > 0) {
+                Source.remove (reload_timeout_id);
+                reload_timeout_id = 0;
             }
 
-            if (dir_view != null) {
-                dir_view.close ();
-                disconnect_dir_view_signals ();
-            }
+            directory_to_show.cancel ();
+            disconnect_dir_signals ();
+            dir_view.close ();
+            dir_view.path_change_request.disconnect (on_dir_view_path_change_request);
+            dir_view.selection_changed.disconnect (on_dir_view_selection_changed);
+            active.disconnect (on_active);
+            inactive.disconnect (on_inactive);
+            folder_deleted.disconnect (on_folder_deleted);
         }
 
         public void refresh_files () {
-            if (directory != null) {
-                directory.update_files ();
-            }
+            directory_to_show.update_files ();
         }
 
         public override FileInfo? lookup_file_info (GLib.File loc) {
             Files.File? gof = directory.file_hash_lookup_location (loc);
-            if (gof != null) {
-                return gof.info;
-            } else {
-                return null;
-            }
-        }
-
-        private void cancel_timeouts () {
-            cancel_timeout (ref reload_timeout_id);
-            cancel_timeout (ref path_change_timeout_id);
-        }
-
-        private void cancel_timeout (ref uint id) {
-            if (id > 0) {
-                Source.remove (id);
-                id = 0;
-            }
+            return gof != null ? gof.info : null;
         }
 
         public string get_empty_message () {
-            string msg = EMPTY_MESSAGE;
-            if (directory.is_recent) {
-                msg = EMPTY_RECENT_MESSAGE;
-            } else if (directory.is_trash && (uri == Files.TRASH_URI + Path.DIR_SEPARATOR_S)) {
-                msg = EMPTY_TRASH_MESSAGE;
-            } else if (directory.permission_denied) {
-                msg = DENIED_MESSAGE;
+            unowned var dir = directory_to_show;
+            if (dir.is_recent) {
+                return EMPTY_RECENT_MESSAGE;
+            } else if (dir.is_trash && (dir.file.uri == Files.TRASH_URI + Path.DIR_SEPARATOR_S)) {
+                return EMPTY_TRASH_MESSAGE;
+            } else if (dir.permission_denied) {
+                return DENIED_MESSAGE;
             }
 
-            return msg;
+            return EMPTY_MESSAGE;
         }
     }
 }

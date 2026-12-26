@@ -19,31 +19,26 @@
 ***/
 
 namespace Files.View {
-    public class PrivacyModeOn : Files.View.Welcome {
-        public Directory dir_saved;
-        public ViewContainer ctab;
-        public bool remember_history {get; set;}
+    public class PrivacyModeOn : Gtk.Box {
+        public PrivacyModeOn () {
+            var placeholder = new Granite.Placeholder (_("Privacy mode is on")) {
+                description = _("No recent files are remembered"),
+                hexpand = true
+            };
 
-        public PrivacyModeOn (ViewContainer tab) {
-            base (_("Privacy mode is on"), _("No recent files are remembered"));
+            var button = placeholder.append_button (new ThemedIcon ("preferences-system-privacy"),
+                                                    _("Change security settings"),
+                                                    _("Open the system security and privacy settings app"));
+            button.clicked.connect (on_open_settings);
+            append (placeholder);
+        }
 
-            append ("preferences-system-privacy", _("Change security settings"),
-                    _("Open the system security and privacy settings app"));
-
-            this.activated.connect ((index) => {
-                switch (index) {
-                    case 0:
-                        var ctx = get_window ().get_display ().get_app_launch_context ();
-                        try {
-                            AppInfo.launch_default_for_uri ("settings://security", ctx);
-                        } catch (Error e) {
-                            critical ("No default security app found");
-                        }
-                        break;
-                }
-            });
-
-            show_all ();
+        private void on_open_settings () {
+            try {
+                AppInfo.launch_default_for_uri ("settings://security", get_display ().get_app_launch_context ());
+            } catch (Error e) {
+                critical ("No default security app found");
+            }
         }
     }
 }

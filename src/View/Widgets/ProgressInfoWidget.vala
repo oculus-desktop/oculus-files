@@ -59,19 +59,17 @@ public class Files.Progress.InfoWidget : Gtk.Grid {
             xalign = 0
         };
 
-        var button = new Gtk.Button.from_icon_name ("process-stop-symbolic", Gtk.IconSize.BUTTON) {
+        var button = new Gtk.Button.from_icon_name ("process-stop-symbolic") {
             tooltip_text = _("Cancel")
         };
 
-        button.get_style_context ().add_class (Gtk.STYLE_CLASS_FLAT);
+        button.add_css_class ("flat");
 
         column_spacing = 6;
-        attach (status, 0, 0, 2);
+        attach (status, 0, 0, 2, 1);
         attach (progress_bar, 0, 1);
         attach (button, 1, 1);
-        attach (details, 0, 2, 2);
-
-        show_all ();
+        attach (details, 0, 2, 2, 1);
 
         update_data ();
         update_progress ();
@@ -80,7 +78,7 @@ public class Files.Progress.InfoWidget : Gtk.Grid {
         info.progress_changed.connect (update_progress);
 
         info.finished.connect (() => {
-            destroy ();
+            unparent ();
         });
 
         button.clicked.connect (() => {

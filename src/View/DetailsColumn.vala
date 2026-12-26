@@ -5,13 +5,7 @@
  * Authors : Andres Mendez <shiruken@gmail.com>
  */
 
-public class Files.View.DetailsColumn : Gtk.Bin {
-    public int width {
-        get {
-            return PREVIEW_SIZE + 2 * PREVIEW_H_MARGIN;
-        }
-    }
-
+public class Files.View.DetailsColumn : Gtk.Box {
     public Files.File file { get; construct; }
     public Files.AbstractDirectoryView view { get; construct; }
 
@@ -30,7 +24,8 @@ public class Files.View.DetailsColumn : Gtk.Bin {
     }
 
     construct {
-        var file_real_size = PropertiesWindow.file_real_size (file);
+        width_request = PREVIEW_SIZE + 2 * PREVIEW_H_MARGIN;
+        var size_on_disk = file_real_size (file);
 
         var info_grid = new Gtk.Grid () {
             column_spacing = 6,
@@ -43,8 +38,8 @@ public class Files.View.DetailsColumn : Gtk.Bin {
             halign = CENTER,
             valign = CENTER
         };
-        file_image.get_style_context ().add_class (Granite.STYLE_CLASS_CARD);
-        file_image.get_style_context ().add_class (Granite.STYLE_CLASS_CHECKERBOARD);
+        file_image.add_css_class (Granite.CssClass.CARD);
+        file_image.add_css_class (Granite.CssClass.CHECKERBOARD);
 
         var file_text = new Gtk.TextView () {
             cursor_visible = false,
@@ -55,17 +50,14 @@ public class Files.View.DetailsColumn : Gtk.Bin {
             right_margin = 12,
         };
 
-        Gdk.Pixbuf? ico_pix = file.get_icon_pixbuf (
-            PREVIEW_SIZE, get_scale_factor (), Files.File.IconFlags.NONE
-        );
-
-        if (ico_pix != null) {
-            file_image.gicon = ico_pix;
+        var icon = file.get_icon_paintable (PREVIEW_SIZE, get_scale_factor (), Files.File.IconFlags.NONE);
+        if (icon != null) {
+            file_image.paintable = icon;
             file_image.pixel_size = 48;
         }
 
         // overwriting, yes, but easier on the boolean
-        if (file.is_readable () && file_real_size <= MAX_PREVIEW_FILE_SIZE) {
+        if (file.is_readable () && size_on_disk <= MAX_PREVIEW_FILE_SIZE) {
             var filename = file.location.get_path ();
 
             if (file.is_image ()) {
@@ -92,11 +84,14 @@ public class Files.View.DetailsColumn : Gtk.Bin {
                     page.render (ctx);
                     ctx.restore ();
 
-                    var pdf_pix = Gdk.pixbuf_get_from_surface (
-                        surface, 0, 0, PREVIEW_SIZE, PREVIEW_SIZE
+                    surface.flush ();
+                    var stride = surface.get_stride ();
+                    unowned uchar[] data = surface.get_data ();
+                    data.length = PREVIEW_SIZE * stride;
+                    file_image.paintable = new Gdk.MemoryTexture (
+                        PREVIEW_SIZE, PREVIEW_SIZE, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, new Bytes (data), stride
                     );
-
-                    file_image.set_from_pixbuf (pdf_pix);
+                    file_image.pixel_size = PREVIEW_SIZE;
                 } catch (Error e) {
                     warning ("Error: %s\n", e.message);
                 }
@@ -125,7 +120,7 @@ public class Files.View.DetailsColumn : Gtk.Bin {
         };
 
         var size_value = make_value_label ("");
-        size_value.label = GLib.format_size (file_real_size);
+        size_value.label = GLib.format_size (size_on_disk);
 
         info_grid.attach (name_key_label, 0, 1);
         info_grid.attach_next_to (name_value, name_key_label, RIGHT);
@@ -227,7 +222,7 @@ public class Files.View.DetailsColumn : Gtk.Bin {
         };
 
         if (previewing_text) {
-            var text_window = new Gtk.ScrolledWindow (null, null) {
+            var text_window = new Gtk.ScrolledWindow () {
                 child = file_text,
                 width_request = PREVIEW_SIZE,
                 height_request = PREVIEW_SIZE,
@@ -235,28 +230,55 @@ public class Files.View.DetailsColumn : Gtk.Bin {
                 max_content_width = PREVIEW_SIZE
             };
 
-            box.add (text_window);
+            box.append (text_window);
         } else {
-            box.add (file_image);
+            box.append (file_image);
         }
 
-        box.add (info_grid);
-        box.add (more_info_button);
+        box.append (info_grid);
+        box.append (more_info_button);
 
-        var scrolled = new Gtk.ScrolledWindow (null, null) {
+        var scrolled = new Gtk.ScrolledWindow () {
             child = box,
             propagate_natural_height = true,
-            hscrollbar_policy = NEVER
+            hscrollbar_policy = NEVER,
+            hexpand = true
         };
 
-        child = scrolled;
-        show_all ();
+        append (scrolled);
 
-        more_info_button.clicked.connect (() => {
-            var the_file_in_a_list = new GLib.List<Files.File> ();
-            the_file_in_a_list.append (file);
-            new View.PropertiesWindow (the_file_in_a_list, view, Files.get_active_window ());
-        });
+        more_info_button.clicked.connect (on_more_info_clicked);
+    }
+
+    private void on_more_info_clicked () {
+        var list = new GLib.List<Files.File> ();
+        list.append (file);
+        Files.Stubs.show_file_properties (view, list);
+    }
+
+    public static uint64 file_real_size (Files.File gof) {
+        if (!gof.is_connected) {
+            return 0;
+        }
+
+        uint64 file_size = gof.size;
+        if (gof.location is GLib.File) {
+            try {
+                var info = gof.location.query_info (FileAttribute.STANDARD_ALLOCATED_SIZE, FileQueryInfoFlags.NONE);
+                uint64 allocated_size = info.get_attribute_uint64 (FileAttribute.STANDARD_ALLOCATED_SIZE);
+                /* Check for sparse file, allocated size will be smaller, for normal files allocated size
+                 * includes overhead size so we don't use it for those here
+                 */
+                if (allocated_size > 0 && allocated_size < file_size && !gof.is_directory) {
+                    file_size = allocated_size;
+                }
+            } catch (Error err) {
+                debug ("%s", err.message);
+                gof.is_connected = false;
+            }
+        }
+
+        return file_size;
     }
 
     /** Also an adjusted copy from PropertiesWindow **/

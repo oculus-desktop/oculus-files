@@ -1,10 +1,13 @@
-
 /* Copyright 2015-2024 elementary, Inc. <https://elementary.io>
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 namespace Files.View.Chrome {
-    public class SearchResults : Gtk.Popover, Searchable {
+    /**
+     * The files found for what is typed in the location bar, listed under it. The bar keeps the keyboard and
+     * passes on the keys that move in and take from the list.
+     */
+    public class SearchResults : Gtk.Box {
         private const string ELLIPSIS_NAME = "ELLIPSIS";
         /* The order of these categories governs the order in which matches appear in the search search_tree_view.
          * The category represents a first level sort.  Within a category the matches sort alphabetically on name */
@@ -38,7 +41,7 @@ namespace Files.View.Chrome {
             }
         }
 
-        class Match : Object {
+        private class Match : Object {
             public string name { get; construct; }
             public string mime { get; construct; }
             public string path_string { get; construct; }
@@ -82,9 +85,24 @@ namespace Files.View.Chrome {
             }
         }
 
+        private enum Section {
+            LOCAL,
+            DEEP,
+            BOOKMARK,
+            RECENT,
+            N_SECTIONS
+        }
+
         const int MAX_RESULTS = 10;
         const int MAX_DEPTH = 5;
         const int DELAY_ADDING_RESULTS = 150;
+
+        public signal void file_selected (GLib.File file);
+        public signal void file_activated (GLib.File file);
+        public signal void cursor_changed (GLib.File? file);
+        public signal void first_match_found (GLib.File? file);
+        /* There is, or is no longer, something to show */
+        public signal void results_changed (bool any);
 
         public bool working { get; private set; default = false; }
         public bool is_active {
@@ -93,9 +111,6 @@ namespace Files.View.Chrome {
             }
         }
 
-        private new Gtk.Widget parent;
-        protected int n_results { get; private set; default = 0; }
-
         GLib.File current_root;
         string search_term = "";
         Gee.Queue<GLib.File> directory_queue;
@@ -103,7 +118,6 @@ namespace Files.View.Chrome {
 
         uint adding_timeout;
         bool allow_adding_results = false;
-        Gee.Map<Gtk.TreeIter?,Gee.List> waiting_results;
 
         Cancellable? current_operation = null;
         Cancellable? file_search_operation = null;
@@ -116,213 +130,63 @@ namespace Files.View.Chrome {
         bool local_search_finished = false;
         bool global_search_finished = false;
 
-
-        Gtk.TreeIter? local_results = null;
-        Gtk.TreeIter? deep_results = null;
-        Gtk.TreeIter? recent_results = null;
-        Gtk.TreeIter? bookmark_results = null;
-        string header_markup = "%s";
-        string result_location_markup = "%s";
-
-        Gtk.TreeView search_tree_view;
-        Gtk.TreeStore list;
-        Gtk.TreeModelFilter filter;
-        Gtk.ScrolledWindow scroll;
-        public Gtk.Widget delegate_widget { get; construct; }
-        private Gtk.GestureMultiPress search_tree_view_button_controller;
-        private Gtk.EventControllerKey key_controller;
-
-        public SearchResults (Gtk.Widget _delegate_widget) {
-            Object (
-                delegate_widget: _delegate_widget
-            );
-        }
+        private GLib.GenericArray<Match>[] found;
+        private GLib.GenericArray<Match>[] waiting;
+        private Gtk.ListBox list;
+        private Gtk.ScrolledWindow scroll;
 
         construct {
-            relative_to = delegate_widget;
-            position = Gtk.PositionType.BOTTOM;
-            // Gtk4 can remove the arrow with:
-            // has_arrow = false;
-            // How can we do this in Gtk3?
-            search_tree_view = new Gtk.TreeView () {
-                headers_visible = false,
-                level_indentation = 12,
-                show_expanders = false
-            };
-
-            search_tree_view.get_selection ().set_mode (Gtk.SelectionMode.BROWSE);
-
-            /* Do not select category headers */
-            search_tree_view.get_selection ().set_select_function ((selection, list, path, path_selected) => {
-                return path.get_depth () != 0;
-            });
-
-            scroll = new Gtk.ScrolledWindow (null, null) {
-                child = search_tree_view,
-                hscrollbar_policy = Gtk.PolicyType.NEVER,
-                propagate_natural_height = true,
-            };
-
-            get_style_context ().add_class ("completion-popup");
-
-            var column = new Gtk.TreeViewColumn () {
-                sizing = Gtk.TreeViewColumnSizing.FIXED
-            };
-
-            var cell = new Gtk.CellRendererPixbuf ();
-            column.pack_start (cell, false);
-            column.set_attributes (cell, "gicon", 1, "visible", 4);
-
-            var cell_name = new Gtk.CellRendererText () {
-                ellipsize = Pango.EllipsizeMode.MIDDLE
-            };
-
-            column.pack_start (cell_name, true);
-            column.set_attributes (cell_name, "markup", 0);
-
-            var cell_path = new Gtk.CellRendererText () {
-                xpad = 6,
-                ellipsize = Pango.EllipsizeMode.MIDDLE
-            };
-
-            column.pack_start (cell_path, false);
-            column.set_attributes (cell_path, "markup", 2);
-
-            search_tree_view.append_column (column);
-
-            list = new Gtk.TreeStore (6,
-                                      typeof (string),       /*0 file basename or category name */
-                                      typeof (GLib.Icon),    /*1 file icon */
-                                      typeof (string?),      /*2 file location */
-                                      typeof (GLib.File?),        /*3 file object */
-                                      typeof (bool),         /*4 icon is visible */
-                                      typeof (string));      /*5 Sort key */
-
-            filter = new Gtk.TreeModelFilter (list, null);
-
-            filter.set_visible_func ((model, iter) => {
-                /* hide empty category headers */
-                return list.iter_depth (iter) != 0 || list.iter_has_child (iter);
-            });
-
-            search_tree_view.model = filter;
-
-            list.row_changed.connect ((path, iter) => {
-                /* If the first match is in the current directory it will be selected */
-                if (path.to_string () == "0:0") {
-                    GLib.File? file;
-                    list.@get (iter, 3, out file);
-                    first_match_found (file);
-                }
-            });
-
-            list.set_sort_column_id (5, Gtk.SortType.ASCENDING);
-
-            list.append (out local_results, null);
-            list.append (out deep_results, null);
-            list.append (out bookmark_results, null);
-            list.append (out recent_results, null);
-            child = scroll;
-
-            search_tree_view_button_controller = new Gtk.GestureMultiPress (search_tree_view) {
-                button = 0,
-                propagation_phase = BUBBLE
-            };
-            search_tree_view_button_controller.pressed.connect ((n_press, x, y) => {
-                Gtk.TreePath path;
-                Gtk.TreeIter iter;
-
-                search_tree_view.get_path_at_pos ((int) x, (int) y, out path, null, null, null);
-                if (path != null && path.get_depth () > 1) {
-                    filter.get_iter (out iter, path);
-                    filter.convert_iter_to_child_iter (out iter, iter);
-                    /* This will call cancel () */
-                    accept (iter, search_tree_view_button_controller.get_current_button () > 1);
-                } else {
-                    Gdk.beep ();
-                }
-            });
-
-            key_controller = new Gtk.EventControllerKey (this) {
-                propagation_phase = CAPTURE
-            };
-            key_controller.key_pressed.connect (on_key_pressed_event);
-        }
-
-        private void update_category_headers () {
-            /* Sets pango markup for headers and results to match the current placeholder color */
-            Gdk.RGBA rgba;
-            string color = "";
-            string header_markup_start = "<span weight = 'bold' %s>";
-            string result_location_markup_start = "<span %s>";
-            var colored = get_style_context ().lookup_color ("placeholder_text_color", out rgba);
-
-            if (colored) {
-                color = "color='#%2x%2x%2x%2x'".printf ((uint)(rgba.red * 255),
-                                                        (uint)(rgba.green * 255),
-                                                        (uint)(rgba.blue * 255),
-                                                        (uint)(rgba.alpha * 255));
+            found = new GLib.GenericArray<Match>[Section.N_SECTIONS];
+            waiting = new GLib.GenericArray<Match>[Section.N_SECTIONS];
+            for (int i = 0; i < Section.N_SECTIONS; i++) {
+                found[i] = new GLib.GenericArray<Match> ();
+                waiting[i] = new GLib.GenericArray<Match> ();
             }
 
-            header_markup = header_markup_start.printf (color) + "%s</span>";
-            result_location_markup = result_location_markup_start.printf (color) + "%s</span>";
+            list = new Gtk.ListBox () {
+                selection_mode = Gtk.SelectionMode.BROWSE,
+                can_focus = false
+            };
+            list.row_activated.connect (on_row_activated);
+            list.row_selected.connect (on_row_selected);
 
-            /* Update the headers */
-            list.@set (local_results,
-                        0, header_markup.printf (_("In This Folder")),
-                        5, Category.CURRENT_HEADER.to_string ());
-
-            list.@set (deep_results,
-                        0, header_markup.printf (_("Below This Folder")),
-                        5, Category.DEEP_HEADER.to_string ());
-
-            list.@set (bookmark_results,
-                        0, header_markup.printf (_("Bookmarks")),
-                        5, Category.BOOKMARK_HEADER.to_string ());
-
-            list.@set (recent_results,
-                        0, header_markup.printf (_("Recently Used")),
-                        5, Category.RECENT_HEADER.to_string ());
+            scroll = new Gtk.ScrolledWindow () {
+                child = list,
+                hscrollbar_policy = Gtk.PolicyType.NEVER,
+                propagate_natural_height = true,
+                hexpand = true
+            };
+            append (scroll);
         }
 
-        /** Search interface functions **/
         public void cancel () {
-            /* popdown first to avoid unwanted cursor change signals */
-            popdown ();
-
             if (current_operation != null) {
                 current_operation.cancel ();
             }
 
-            clear ();
-
-            search_term = "";
-        }
-
-        private uint search_timeout_id = 0;
-        public void begin_search (string term, GLib.File root) {
-            if (search_timeout_id > 0) {
-                Source.remove (search_timeout_id);
+            if (adding_timeout != 0) {
+                Source.remove (adding_timeout);
+                adding_timeout = 0;
             }
 
-            popdown ();
-            search_timeout_id = Timeout.add (100, () => {
-                search (term, root);
-                search_timeout_id = 0;
-                return Source.REMOVE;
-            });
+            search_term = "";
+            working = false;
         }
 
-        private void search (string term, GLib.File folder) {
-            update_category_headers (); // Ensure category header color matches theme.
+        public void reset () {
+            cancel ();
+            clear ();
+            results_changed (false);
+        }
 
+        public void search (string term, GLib.File folder) {
             if (term.normalize ().casefold () != search_term) {
                 search_term = term.normalize ().casefold ();
                 max_results = MAX_RESULTS;
                 max_depth = MAX_DEPTH;
             }
 
-            if (!current_operation.is_cancelled ()) {
+            if (current_operation != null) {
                 current_operation.cancel ();
             }
 
@@ -348,7 +212,9 @@ namespace Files.View.Chrome {
                 waiting_handler = notify["working"].connect (() => {
                     SignalHandler.disconnect (this, waiting_handler);
                     waiting_handler = 0;
-                    search (search_term, folder);
+                    if (search_term != "") {
+                        search (search_term, folder);
+                    }
                 });
 
                 return;
@@ -358,7 +224,6 @@ namespace Files.View.Chrome {
             current_count = 0;
             deep_count = 0;
             directory_queue = new Gee.LinkedList<GLib.File> ();
-            waiting_results = new Gee.HashMap<Gtk.TreeIter?,Gee.List> ();
             current_root = folder;
 
             current_operation = new Cancellable ();
@@ -367,10 +232,10 @@ namespace Files.View.Chrome {
             current_operation.cancelled.connect (file_search_operation.cancel);
 
             clear ();
-            n_results = 0;
 
             // Do not search for blank term
             if (term == "") {
+                results_changed (false);
                 return;
             }
 
@@ -378,18 +243,7 @@ namespace Files.View.Chrome {
             directory_queue.add (folder);
 
             allow_adding_results = false;
-            adding_timeout = Timeout.add (DELAY_ADDING_RESULTS, () => {
-                adding_timeout = 0;
-                allow_adding_results = true;
-
-                var it = waiting_results.map_iterator ();
-                while (it.next ()) {
-                    add_results (it.get_value (), it.get_key ());
-                }
-
-                send_search_finished ();
-                return GLib.Source.REMOVE;
-            });
+            adding_timeout = Timeout.add (DELAY_ADDING_RESULTS, on_adding_timeout);
 
             new Thread<void*> (null, () => {
                 local_search_finished = false;
@@ -413,333 +267,233 @@ namespace Files.View.Chrome {
                 }
             }
 
-            add_results (bookmarks_matched, bookmark_results);
+            add_results (bookmarks_matched, Section.BOOKMARK);
         }
 
-        /** Signal handlers **/
-        void on_cursor_changed () {
-            Gtk.TreeIter iter;
-            Gtk.TreePath? path = null;
-            var selected_paths = search_tree_view.get_selection ().get_selected_rows (null);
+        private bool on_adding_timeout () {
+            adding_timeout = 0;
+            allow_adding_results = true;
 
-            if (selected_paths != null) {
-                path = selected_paths.data;
-            }
-
-            if (path != null) {
-                filter.get_iter (out iter, path);
-                filter.convert_iter_to_child_iter (out iter, iter);
-                cursor_changed (get_file_at_iter (iter));
-            }
-        }
-
-        bool on_key_pressed_event (uint keyval, uint kecode, Gdk.ModifierType state) {
-            var mods = state & Gtk.accelerator_get_default_mod_mask ();
-            bool only_control_pressed = (mods == Gdk.ModifierType.CONTROL_MASK);
-            bool shift_pressed = ((mods & Gdk.ModifierType.SHIFT_MASK) != 0);
-            bool alt_pressed = ((mods & Gdk.ModifierType.MOD1_MASK) != 0);
-            bool only_shift_pressed = shift_pressed && ((mods & ~Gdk.ModifierType.SHIFT_MASK) == 0);
-            bool only_alt_pressed = alt_pressed && ((mods & ~Gdk.ModifierType.MOD1_MASK) == 0);
-            if (mods != 0 && !only_shift_pressed) {
-                if (only_control_pressed) {
-                    if (keyval == Gdk.Key.l) {
-                        cancel (); /* release any grab */
-                        exit (false); /* Do not exit navigate mode */
-                        return true;
-                        //TODO CLAIM?
-                    } else {
-                        return key_controller.forward (delegate_widget);
+            for (int i = 0; i < Section.N_SECTIONS; i++) {
+                if (waiting[i].length > 0) {
+                    var list_ = new Gee.LinkedList<Match> ();
+                    for (uint n = 0; n < waiting[i].length; n++) {
+                        list_.add (waiting[i][n]);
                     }
-                } else if (only_alt_pressed &&
-                           keyval == Gdk.Key.Return ||
-                           keyval == Gdk.Key.KP_Enter ||
-                           keyval == Gdk.Key.ISO_Enter) {
 
-                    accept (null, true); // Open the selected file in default app
+                    waiting[i].remove_range (0, waiting[i].length);
+                    add_results (list_, (Section) i);
+                }
+            }
+
+            send_search_finished ();
+            return GLib.Source.REMOVE;
+        }
+
+        private static bool contains_file (GLib.GenericArray<Match> matches, GLib.File? file) {
+            for (uint i = 0; i < matches.length; i++) {
+                if (matches[i].file != null && file != null && matches[i].file.equal (file)) {
                     return true;
                 }
             }
 
-            switch (keyval) {
-                case Gdk.Key.Return:
-                case Gdk.Key.KP_Enter:
-                case Gdk.Key.ISO_Enter:
-                    accept (null, false); // Navigate to the selected file
-                    return true;
-
-                case Gdk.Key.Up:
-                case Gdk.Key.Down:
-                case Gdk.Key.Tab:
-                case Gdk.Key.ISO_Left_Tab:
-                    if (list_empty ()) {
-                        return true;
-                    }
-
-                    var up = (keyval == Gdk.Key.Up) ||
-                             (keyval == Gdk.Key.ISO_Left_Tab);
-
-                    if (search_tree_view.get_selection ().count_selected_rows () < 1) {
-                        if (up) {
-                            select_last ();
-                        } else {
-                            select_first ();
-                        }
-
-                        return true;
-                    }
-
-                    select_adjacent (up);
-                    return true;
-                case Gdk.Key.Escape:
-                    cancel ();
-                    exit ();
-                    return true;
-                default:
-                    break;
-            }
-
-            return key_controller.forward (delegate_widget);
+            return false;
         }
 
-        void select_first () {
-            Gtk.TreeIter iter;
-            list.get_iter_first (out iter);
-            do {
-                if (!list.iter_has_child (iter)) {
-                    continue;
-                }
-
-                list.iter_nth_child (out iter, iter, 0);
-                select_iter (iter);
-                break;
-            } while (list.iter_next (ref iter));
-
-            /* make sure we actually scroll all the way back to the unselectable header */
-            scroll.vadjustment.@value = 0;
-        }
-
-        void select_last () {
-            Gtk.TreeIter iter;
-            list.iter_nth_child (out iter, null, filter.iter_n_children (null) - 1);
-            do {
-                if (!list.iter_has_child (iter)) {
-                    continue;
-                }
-
-                list.iter_nth_child (out iter, iter, list.iter_n_children (iter) - 1);
-
-                select_iter (iter);
-                break;
-            } while (list.iter_previous (ref iter));
-        }
-
-        // Assume that each category only contains valid file entries and maybe an ellipsis
-        void select_adjacent (bool up) {
-            Gtk.TreeIter iter, parent;
-            get_iter_at_cursor (out iter);
-            // If another child in same category adjacent then select it
-            if (up ? list.iter_previous (ref iter) : list.iter_next (ref iter)) {
-                select_iter (iter);
-                return;
-            }
-            // Go back to last currently selected iter
-            get_iter_at_cursor (out iter);
-            // Find next/previous category with matches, with wrap around
-            list.iter_parent (out parent, iter);
-            do {
-                if (up ? !list.iter_previous (ref parent) : !list.iter_next (ref parent)) {
-                    if (up) {
-                        select_last ();
-                    } else {
-                        select_first ();
-                    }
-
-                    return;
-                }
-            } while (!list.iter_has_child (parent));
-
-            // Get first/last child
-            list.iter_nth_child (out iter, parent, up ? list.iter_n_children (parent) - 1 : 0);
-            select_iter (iter);
-            return;
-        }
-
-        bool list_empty () {
-            Gtk.TreeIter iter;
-            for (var valid = list.get_iter_first (out iter); valid; valid = list.iter_next (ref iter)) {
-                if (list.iter_has_child (iter)) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        int n_matches (out int n_headers = null) {
-            var matches = 0;
-            n_headers = 0;
-            Gtk.TreeIter iter;
-            for (var valid = list.get_iter_first (out iter); valid; valid = list.iter_next (ref iter)) {
-                var n_children = list.iter_n_children (iter);
-                if (n_children > 0) {
-                    n_headers++;
-                }
-
-                matches += n_children;
-            }
-
-            return matches;
-        }
-
-        void resize_popup () {
-            int items, headers = 0;
-            items = n_matches (out headers);
-
-            if (items + headers <= 1) {
-                disconnect_view_cursor_changed_signal ();
-                popdown ();
-            } else {
-                show_all ();
-                connect_view_cursor_changed_signal ();
-                Gtk.Window toplevel = (Gtk.Window)(get_relative_to ().get_ancestor (typeof (Gtk.Window)));
-                scroll.min_content_height = int.min (toplevel.get_allocated_height (), (items + headers) * 24);
-                scroll.width_request = int.max (200, get_relative_to ().get_allocated_width ());
-                popup ();
-            }
-        }
-
-        bool get_iter_at_cursor (out Gtk.TreeIter iter) {
-            Gtk.TreePath? path = null;
-            Gtk.TreeIter filter_iter = Gtk.TreeIter ();
-            iter = Gtk.TreeIter ();
-
-            search_tree_view.get_cursor (out path, null);
-            if (path == null || !filter.get_iter (out filter_iter, path)) {
-                return false;
-            }
-
-            filter.convert_iter_to_child_iter (out iter, filter_iter);
-            return true;
-        }
-
-        void select_iter (Gtk.TreeIter iter) {
-            filter.convert_child_iter_to_iter (out iter, iter);
-            var path = filter.get_path (iter);
-            search_tree_view.set_cursor (path, null, false);
-        }
-
-        void add_results (Gee.List<Match> new_results, Gtk.TreeIter parent) {
+        private void add_results (Gee.List<Match> new_results, Section section) {
             if (current_operation.is_cancelled ()) {
                 return;
             }
 
             if (!allow_adding_results) {
-                Gee.List list;
-
-                if ((list = waiting_results.@get (parent)) == null) {
-                    list = new Gee.LinkedList<Match> ();
-                    waiting_results.@set (parent, list);
+                foreach (var match in new_results) {
+                    waiting[section].add (match);
                 }
 
-                list.insert_all (list.size, new_results);
                 return;
             }
 
             foreach (var match in new_results) {
-                Gtk.TreeIter? iter = null;
-                GLib.File file;
-                /* do not add global result if already in local results */
-                if (parent == recent_results) {
-                    var already_added = false;
+                if (section == Section.RECENT) {
+                    /* do not add global result if already in local results */
+                    if (contains_file (found[Section.LOCAL], match.file) ||
+                        contains_file (found[Section.DEEP], match.file)) {
 
-                    for (var valid = list.iter_nth_child (out iter, local_results, 0);
-                         valid;
-                         valid = list.iter_next (ref iter)) {
-
-                        list.@get (iter, 3, out file);
-
-                        if (file != null && match.file != null && file.equal (match.file)) {
-                            already_added = true;
-                            break;
-                        }
-                    }
-
-                    if (!already_added) {
-                        for (var valid = list.iter_nth_child (out iter, deep_results, 0);
-                             valid;
-                             valid = list.iter_next (ref iter)) {
-
-                            list.@get (iter, 3, out file);
-
-                            if (file != null && match.file != null && file.equal (match.file)) {
-                                already_added = true;
-                                break;
-                           }
-                        }
-                    }
-
-                    if (already_added) {
                         continue;
                     }
-                } else if (parent == local_results) {
-                    /* remove current search result from global if in global results */
-                    for (var valid = list.iter_nth_child (out iter, recent_results, 0);
-                         valid;
-                         valid = list.iter_next (ref iter)) {
-
-                        list.@get (iter, 3, out file);
-
-                        if (file != null && match.file != null && file.equal (match.file)) {
-                            list.remove (ref iter);
-                            break;
+                } else if (section != Section.BOOKMARK) {
+                    for (int i = (int) found[Section.RECENT].length - 1; i >= 0; i--) {
+                        var other = found[Section.RECENT][i].file;
+                        if (other != null && match.file != null && other.equal (match.file)) {
+                            found[Section.RECENT].remove_index (i);
                         }
                     }
-                } else if (parent == deep_results) {
-                    /* remove deep search result from from global if in global results */
-                    for (var valid = list.iter_nth_child (out iter, recent_results, 0);
-                         valid;
-                         valid = list.iter_next (ref iter)) {
+                }
 
-                        list.@get (iter, 3, out file);
-
-                        if (file != null && match.file != null && file.equal (match.file)) {
-                            list.remove (ref iter);
-                             break;
-                         }
-                     }
-                 }
-
-                var location = result_location_markup.printf (Markup.escape_text (match.path_string));
-
-                list.append (out iter, parent);
-                list.@set (iter, 0, match.name, 1, match.icon, 2, location, 3, match.file, 4, true, 5, match.sortkey);
-                n_results++;
-
-                search_tree_view.expand_all ();
+                found[section].insert ((int) sorted_position (found[section], match), match);
             }
 
             if (!working) {
-                resize_popup ();
+                show_results ();
             }
         }
 
-        void accept (Gtk.TreeIter? accepted, bool activate) {
-            if (accepted == null && !get_iter_at_cursor (out accepted)) {
+        private static uint sorted_position (GLib.GenericArray<Match> matches, Match match) {
+            uint i = 0;
+            while (i < matches.length && strcmp (matches[i].sortkey, match.sortkey) <= 0) {
+                i++;
+            }
+
+            return i;
+        }
+
+        private void clear () {
+            for (int i = 0; i < Section.N_SECTIONS; i++) {
+                if (found[i].length > 0) {
+                    found[i].remove_range (0, found[i].length);
+                }
+
+                if (waiting[i].length > 0) {
+                    waiting[i].remove_range (0, waiting[i].length);
+                }
+            }
+
+            Gtk.Widget? row;
+            while ((row = list.get_first_child ()) != null) {
+                list.remove (row);
+            }
+        }
+
+        private void show_results () {
+            Gtk.Widget? row;
+            while ((row = list.get_first_child ()) != null) {
+                list.remove (row);
+            }
+
+            string[] headers = { _("In This Folder"), _("Below This Folder"), _("Bookmarks"), _("Recently Used") };
+            var any = false;
+            for (int i = 0; i < Section.N_SECTIONS; i++) {
+                if (found[i].length == 0) {
+                    continue;
+                }
+
+                any = true;
+                var header = new Gtk.Label (headers[i]) { xalign = 0, margin_start = 6 };
+                header.add_css_class (Granite.CssClass.DIM);
+                header.add_css_class ("search-header");
+                list.append (new Gtk.ListBoxRow () { child = header, selectable = false, activatable = false });
+                for (uint n = 0; n < found[i].length; n++) {
+                    list.append (new ResultRow (found[i][n]));
+                }
+            }
+
+            var toplevel = get_root () as Gtk.Window;
+            if (toplevel != null) {
+                scroll.max_content_height = int.max (100, toplevel.get_height () - 80);
+            }
+
+            results_changed (any);
+        }
+
+        private class ResultRow : Gtk.ListBoxRow {
+            public Match match { get; construct; }
+
+            public ResultRow (Match match) {
+                Object (match: match);
+            }
+
+            construct {
+                var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) { margin_start = 12, margin_end = 6 };
+                box.height_request = 24;
+                if (match.icon != null) {
+                    box.append (new Gtk.Image.from_gicon (match.icon) { margin_end = 6 });
+                }
+
+                box.append (new Gtk.Label (match.name) {
+                    use_markup = true,
+                    ellipsize = Pango.EllipsizeMode.MIDDLE,
+                    xalign = 0,
+                    hexpand = true
+                });
+                var location = new Gtk.Label (match.path_string) {
+                    ellipsize = Pango.EllipsizeMode.MIDDLE,
+                    margin_start = 6
+                };
+                location.add_css_class (Granite.CssClass.DIM);
+                box.append (location);
+                child = box;
+            }
+        }
+
+        private unowned ResultRow? selected () {
+            return list.get_selected_row () as ResultRow;
+        }
+
+        private void on_row_selected (Gtk.ListBoxRow? row) {
+            var result = row as ResultRow;
+            if (result != null) {
+                cursor_changed (result.match.file);
+            }
+        }
+
+        private void on_row_activated (Gtk.ListBoxRow row) {
+            var result = row as ResultRow;
+            if (result != null) {
+                accept (result.match, false);
+            }
+        }
+
+        /* The next or previous match, around the ends */
+        public void move (int delta) {
+            var rows = new GLib.GenericArray<ResultRow> ();
+            for (var child = list.get_first_child (); child != null; child = child.get_next_sibling ()) {
+                var row = child as ResultRow;
+                if (row != null) {
+                    rows.add (row);
+                }
+            }
+
+            if (rows.length == 0) {
                 return;
             }
-            GLib.File? file = null;
-            string sortkey = "";
-            // Check whether file match or ellipsis activated
-            list.@get (accepted, 3, out file);
-            list.@get (accepted, 5, out sortkey);
-            if (file == null) {
-                if (sortkey.has_suffix (ELLIPSIS_NAME)) {
-                    max_results += MAX_RESULTS;
-                    max_depth += 1;
-                    search (search_term, current_root);
-                } else {
-                    critical ("Search match with no associated file and not an ellipsis");
+
+            int index = -1;
+            for (int i = 0; i < rows.length; i++) {
+                if (rows[i] == selected ()) {
+                    index = i;
                 }
+            }
+
+            if (index < 0) {
+                index = delta > 0 ? 0 : (int) rows.length - 1;
+            } else {
+                index = (index + delta + (int) rows.length) % (int) rows.length;
+            }
+
+            list.select_row (rows[index]);
+            Graphene.Rect bounds;
+            if (rows[index].compute_bounds (list, out bounds)) {
+                scroll.vadjustment.clamp_page (bounds.origin.y, bounds.origin.y + bounds.size.height);
+            }
+        }
+
+        /* Takes the selected match. Returns false if there is none */
+        public bool accept_selected (bool activate) {
+            unowned var row = selected ();
+            if (row == null) {
+                return false;
+            }
+
+            accept (row.match, activate);
+            return true;
+        }
+
+        private void accept (Match match, bool activate) {
+            var file = match.file;
+            if (file == null) { // The "More Results" entry
+                max_results += MAX_RESULTS;
+                max_depth += 1;
+                search (search_term, current_root);
                 return;
             }
 
@@ -749,33 +503,6 @@ namespace Files.View.Chrome {
                 file_activated (file);
             } else {
                 file_selected (file);
-            }
-        }
-
-        GLib.File? get_file_at_iter (Gtk.TreeIter? iter) {
-            if (iter == null) {
-                get_iter_at_cursor (out iter);
-            }
-
-            GLib.File? file = null;
-            if (iter != null) {
-                list.@get (iter, 3, out file);
-            }
-
-            return file;
-        }
-
-        protected void clear () {
-            Gtk.TreeIter parent, iter;
-            for (var valid = list.get_iter_first (out parent);
-                 valid;
-                 valid = list.iter_next (ref parent)) {
-
-                if (!list.iter_nth_child (out iter, parent, 0)) {
-                    continue;
-                }
-
-                while (list.remove (ref iter));
             }
         }
 
@@ -790,19 +517,18 @@ namespace Files.View.Chrome {
                 return false;
             }
 
-            filter.refilter ();
-
-            if (local_search_finished && global_search_finished) {
-                if (list_empty ()) {
-                    search_tree_view.get_selection ().unselect_all ();
-                    first_match_found (null);
-                } else {
-                    /* Select first after popped up else cursor change signal not connected */
-                    resize_popup ();
-                    select_first ();
+            show_results ();
+            /* The first match, which is in the current folder if there is one there */
+            for (var child = list.get_first_child (); child != null; child = child.get_next_sibling ()) {
+                var row = child as ResultRow;
+                if (row != null) {
+                    list.select_row (row);
+                    first_match_found (row.match.file);
+                    return false;
                 }
             }
 
+            first_match_found (null);
             return false;
         }
 
@@ -889,7 +615,7 @@ namespace Files.View.Chrome {
 
                 /* use a closure here to get vala to pass the userdata that we actually want */
                 Idle.add (() => {
-                    add_results (new_results, in_root ? local_results : deep_results);
+                    add_results (new_results, in_root ? Section.LOCAL : Section.DEEP);
                     return GLib.Source.REMOVE;
                 });
 
@@ -989,7 +715,7 @@ namespace Files.View.Chrome {
             }
 
             if (!current_operation.is_cancelled ()) {
-                add_results (matches, recent_results);
+                add_results (matches, Section.RECENT);
             }
 
             global_search_finished = true;
@@ -1003,11 +729,5 @@ namespace Files.View.Chrome {
             return n.contains (term);
         }
 
-        private void connect_view_cursor_changed_signal () {
-            search_tree_view.cursor_changed.connect (on_cursor_changed);
-        }
-        private void disconnect_view_cursor_changed_signal () {
-            search_tree_view.cursor_changed.disconnect (on_cursor_changed);
-        }
     }
 }

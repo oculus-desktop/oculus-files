@@ -21,11 +21,11 @@
 *              ammonkey <am.monkeyd@gmail.com>
 */
 
-public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
+public class Files.View.Window : Gtk.ApplicationWindow, Files.View.ViewHost {
     public Files.Application marlin_app { get; construct; }
     public uint window_number { get; construct; }
 
-    public Hdy.TabView tab_view { get; private set; }
+    public Adw.TabView tab_view { get; private set; }
 
     public bool is_first_window {
         get {
@@ -76,8 +76,8 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
     private Chrome.ViewSwitcher view_switcher;
     private Gtk.MenuButton tab_history_button;
     private Gtk.Paned lside_pane;
-    private Hdy.HeaderBar headerbar;
-    private SidebarInterface sidebar;
+    private Gtk.HeaderBar headerbar;
+    private Sidebar.SidebarWindow sidebar;
 
     private unowned UndoManager undo_manager;
 
@@ -86,18 +86,12 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
     private int restoring_tabs = 0;
     private bool doing_undo_redo = false;
 
-    private Gtk.EventControllerKey key_controller; //[Gtk3] Does not work unless we keep this ref
-
     public Window (Files.Application _application) {
         Object (
             application: (Gtk.Application)_application,
             marlin_app: _application,
             window_number: Files.View.Window.window_id++
         );
-    }
-
-    static construct {
-        Hdy.init ();
     }
 
     construct {
@@ -158,7 +152,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
             marlin_app.set_accels_for_action ("win.tab::WINDOW", {"<Ctrl><Alt>N"});
 
             // Make sure Left and Right arrow keys are mapped logically based on layout direction
-            if (Gtk.StateFlags.DIR_RTL in get_style_context ().get_state ()) {
+            if (Gtk.Widget.get_default_direction () == Gtk.TextDirection.RTL) {
                 marlin_app.set_accels_for_action ("win.focus-sidebar", {"<Ctrl><Alt>Right"});
                 marlin_app.set_accels_for_action ("win.focus-current-container", {"<Ctrl><Alt>Left"});
                 marlin_app.set_accels_for_action ("win.forward(1)", {"<Alt>Right", "XF86Forward"});
@@ -193,12 +187,12 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
 
     private void build_window () {
         button_back = new View.Chrome.ButtonWithMenu ("go-previous-symbolic");
-        button_back.get_style_context ().add_class (Gtk.STYLE_CLASS_FLAT);
+        button_back.add_css_class ("flat");
 
         button_forward = new View.Chrome.ButtonWithMenu ("go-next-symbolic");
-        button_forward.get_style_context ().add_class (Gtk.STYLE_CLASS_FLAT);
+        button_forward.add_css_class ("flat");
 
-        if (Gtk.StateFlags.DIR_RTL in get_style_context ().get_state ()) {
+        if (Gtk.Widget.get_default_direction () == Gtk.TextDirection.RTL) {
             button_back.tooltip_markup = Granite.markup_accel_tooltip ({"<Alt>Right"}, _("Previous"));
             button_forward.tooltip_markup = Granite.markup_accel_tooltip ({"<Alt>Left"}, _("Next"));
         } else {
@@ -215,26 +209,25 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
 
         location_bar = new Chrome.LocationBar ();
 
-        var app_menu = new AppMenu ();
-
         var menu_button = new Gtk.MenuButton () {
-            image = new Gtk.Image.from_icon_name ("open-menu", Gtk.IconSize.LARGE_TOOLBAR),
-            popover = app_menu,
+            child = new Gtk.Image.from_icon_name ("open-menu") { pixel_size = 24 },
+            popover = Files.Stubs.create_app_menu (),
             tooltip_text = _("Menu")
         };
+        menu_button.add_css_class ("flat");
 
-        headerbar = new Hdy.HeaderBar () {
-            show_close_button = true,
-            custom_title = new Gtk.Label (null)
+        headerbar = new Gtk.HeaderBar () {
+            title_widget = location_bar
         };
         headerbar.pack_start (button_back);
         headerbar.pack_start (button_forward);
         headerbar.pack_start (view_switcher);
-        headerbar.pack_start (location_bar);
         headerbar.pack_end (menu_button);
+        set_titlebar (headerbar);
 
-        tab_view = new Hdy.TabView () {
-            menu_model = new Menu ()
+        tab_view = new Adw.TabView () {
+            menu_model = new Menu (),
+            vexpand = true
         };
 
         var app_instance = (Gtk.Application)(GLib.Application.get_default ());
@@ -243,152 +236,157 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
             action_name = "win.tab",
             action_target = new Variant.string ("NEW")
         };
+        new_tab_button.add_css_class ("flat");
         new_tab_button.tooltip_markup = Granite.markup_accel_tooltip (
             app_instance.get_accels_for_action ("win.tab::NEW"),
             _("New Tab")
         );
 
         tab_history_button = new Gtk.MenuButton () {
-            image = new Gtk.Image.from_icon_name ("document-open-recent-symbolic", MENU),
-            tooltip_text = _("Closed Tabs"),
-            use_popover = false
+            icon_name = "document-open-recent-symbolic",
+            tooltip_text = _("Closed Tabs")
         };
+        tab_history_button.add_css_class ("flat");
 
-        var tab_bar = new Hdy.TabBar () {
-            autohide = false,
-            expand_tabs = false,
-            inverted = true,
+        var tab_bar = new Adw.TabBar () {
             start_action_widget = new_tab_button,
             end_action_widget = tab_history_button,
             view = tab_view
         };
+        Marble.style_tab_bar (tab_bar);
 
         var tab_box = new Gtk.Box (VERTICAL, 0);
-        tab_box.add (tab_bar);
-        tab_box.add (tab_view);
+        tab_box.append (tab_bar);
+        tab_box.append (tab_view);
 
         sidebar = new Sidebar.SidebarWindow ();
         free_space_change.connect (sidebar.on_free_space_change);
 
         lside_pane = new Gtk.Paned (Gtk.Orientation.HORIZONTAL) {
-            expand = true,
-            position = app_preferences.get_int ("sidebar-width")
+            hexpand = true,
+            vexpand = true,
+            position = app_preferences.get_int ("sidebar-width"),
+            start_child = sidebar,
+            end_child = tab_box,
+            resize_start_child = false,
+            shrink_start_child = false,
+            resize_end_child = true,
+            shrink_end_child = true
         };
-        lside_pane.pack1 (sidebar, false, false);
-        lside_pane.pack2 (tab_box, true, true);
+        child = lside_pane;
 
-        var grid = new Gtk.Grid ();
-        grid.attach (headerbar, 0, 0);
-        grid.attach (lside_pane, 0, 1);
-        grid.show_all ();
+        button_forward.slow_press.connect (on_forward_pressed);
+        button_back.slow_press.connect (on_back_pressed);
 
-        add (grid);
+        location_bar.path_change_request.connect (on_location_path_change_request);
+        location_bar.focus_file_request.connect (on_location_focus_file_request);
 
-        button_forward.slow_press.connect (() => {
-            get_action_group ("win").activate_action ("forward", new Variant.int32 (1));
-        });
-
-        button_back.slow_press.connect (() => {
-            get_action_group ("win").activate_action ("back", new Variant.int32 (1));
-        });
-
-        location_bar.escape.connect (grab_focus);
-
-        location_bar.path_change_request.connect ((path, flag) => {
-            current_container.is_frozen = false;
-            // Put in an Idle so that any resulting authentication dialog
-            // is able to grab focus *after* the view does
-            Idle.add (() => {
-                uri_path_change_request (path, flag);
-                return Source.REMOVE;
-            });
-        });
-
-        location_bar.focus_file_request.connect ((loc) => {
-            current_container.focus_location_if_in_current_directory (loc, true);
-        });
-
-        headerbar.focus_in_event.connect ((event) => {
-            locked_focus = true;
-            return focus_in_event (event);
-        });
-
-        headerbar.focus_out_event.connect ((event) => {
-            locked_focus = false;
-            return focus_out_event (event);
-        });
+        var header_focus = new Gtk.EventControllerFocus ();
+        header_focus.enter.connect (on_header_focus_enter);
+        header_focus.leave.connect (on_header_focus_leave);
+        headerbar.add_controller (header_focus);
 
         undo_manager.request_menu_update.connect (update_undo_actions);
 
-        key_controller = new Gtk.EventControllerKey (this) {
-            propagation_phase = CAPTURE
-        };
+        var keys = new Gtk.EventControllerKey () { propagation_phase = Gtk.PropagationPhase.CAPTURE };
+        keys.key_pressed.connect (on_key_pressed);
+        ((Gtk.Widget) this).add_controller (keys);
 
-        key_controller.key_pressed.connect ((keyval, keycode, state) => {
-            // Handle key press events when directoryview has focus except when it must retain
-            // focus because e.g.renaming
-            var focus_widget = get_focus ();
-            if (current_container != null && !current_container.locked_focus &&
-                focus_widget != null && focus_widget.is_ancestor (current_container)) {
-
-                var mods = state & Gtk.accelerator_get_default_mod_mask ();
-                /* Use find function instead of view interactive search */
-                if (mods == 0 || mods == Gdk.ModifierType.SHIFT_MASK) {
-                    /* Use printable characters (except space) to initiate search */
-                    /* Space is handled by directory view to open file items */
-                    var uc = (unichar)(Gdk.keyval_to_unicode (keyval));
-                    if (uc.isprint () && !uc.isspace ()) {
-                        activate_action ("find", uc.to_string ());
-                        return Gdk.EVENT_STOP;
-                    }
-                }
-            }
-
-            return Gdk.EVENT_PROPAGATE;
-        });
-
-        //TODO Rewrite for Gtk4
-        window_state_event.connect ((event) => {
-            if (Gdk.WindowState.ICONIFIED in event.changed_mask) {
-                location_bar.cancel (); /* Cancel any ongoing search query else interface may freeze on uniconifying */
-            }
-
-            return false;
-        });
-
-        delete_event.connect (() => {
-            quit ();
-            return false;
-        });
+        notify["suspended"].connect (on_suspended);
+        close_request.connect (on_close_request);
 
         tab_view.setup_menu.connect (tab_view_setup_menu);
-
         tab_view.close_page.connect (tab_view_close_page);
-
         tab_view.notify["selected-page"].connect (change_tab);
+        tab_view.create_window.connect (on_create_window);
+        tab_view.page_attached.connect (on_page_attached);
 
-        tab_view.create_window.connect (() => {
-            return new Window (marlin_app).tab_view;
-        });
-
-        tab_view.page_attached.connect ((tab, pos) => {
-            var view_container = (ViewContainer) tab.child;
-            view_container.window = this;
-        });
-
-
-        sidebar.request_focus.connect (() => {
-            return !current_container.locked_focus && !locked_focus;
-        });
-
-        sidebar.sync_needed.connect (() => {
-            loading_uri (current_container.uri);
-        });
-
+        sidebar.request_focus.connect (on_sidebar_request_focus);
+        sidebar.sync_needed.connect (on_sidebar_sync_needed);
         sidebar.path_change_request.connect (uri_path_change_request);
     }
 
-    private bool tab_view_close_page (Hdy.TabPage page) {
+    private void on_forward_pressed () {
+        ((GLib.ActionGroup) this).activate_action ("forward", new Variant.int32 (1));
+    }
+
+    private void on_back_pressed () {
+        ((GLib.ActionGroup) this).activate_action ("back", new Variant.int32 (1));
+    }
+
+    private void on_location_path_change_request (string path, Files.OpenFlag flag) {
+        current_container.is_frozen = false;
+        // Put in an Idle so that any resulting authentication dialog
+        // is able to grab focus *after* the view does
+        Idle.add (() => {
+            uri_path_change_request (path, flag);
+            return Source.REMOVE;
+        });
+    }
+
+    private void on_location_focus_file_request (GLib.File? file) {
+        current_container.focus_location_if_in_current_directory (file, true);
+    }
+
+    private void on_header_focus_enter () {
+        locked_focus = true;
+    }
+
+    private void on_header_focus_leave () {
+        locked_focus = false;
+    }
+
+    private bool on_key_pressed (uint keyval, uint keycode, Gdk.ModifierType state) {
+        // Handle key press events when directoryview has focus except when it must retain
+        // focus because e.g.renaming
+        var focus_widget = get_focus ();
+        if (current_container != null && !current_container.locked_focus &&
+            focus_widget != null && focus_widget.is_ancestor (current_container)) {
+
+            var mods = state & Gtk.accelerator_get_default_mod_mask ();
+            /* Use find function instead of view interactive search */
+            if (mods == 0 || mods == Gdk.ModifierType.SHIFT_MASK) {
+                /* Use printable characters (except space) to initiate search */
+                /* Space is handled by directory view to open file items */
+                var uc = (unichar)(Gdk.keyval_to_unicode (keyval));
+                if (uc.isprint () && !uc.isspace ()) {
+                    ((GLib.ActionGroup) this).activate_action ("find", new Variant.string (uc.to_string ()));
+                    return Gdk.EVENT_STOP;
+                }
+            }
+        }
+
+        return Gdk.EVENT_PROPAGATE;
+    }
+
+    private void on_suspended () {
+        if (suspended) {
+            location_bar.cancel (); /* Cancel any ongoing search query */
+        }
+    }
+
+    private bool on_close_request () {
+        quit ();
+        return true;
+    }
+
+    private unowned Adw.TabView? on_create_window () {
+        return new Window (marlin_app).tab_view;
+    }
+
+    private void on_page_attached (Adw.TabPage page, int position) {
+        ((ViewContainer) page.child).window = this;
+    }
+
+    private bool on_sidebar_request_focus () {
+        return !current_container.locked_focus && !locked_focus && !location_bar.editing;
+    }
+
+    private void on_sidebar_sync_needed () {
+        loading_uri (current_container.uri);
+    }
+
+    private bool tab_view_close_page (Adw.TabPage page) {
         var view_container = (ViewContainer) page.child;
 
         if (tab_history_button.menu_model == null) {
@@ -422,7 +420,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
         return Gdk.EVENT_STOP;
     }
 
-    private void tab_view_setup_menu (Hdy.TabPage? page) {
+    private void tab_view_setup_menu (Adw.TabPage? page) {
         if (page == null) {
             return;
         }
@@ -611,8 +609,6 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
         var page = tab_view.append (content);
         tab_view.selected_page = page;
 
-        connect_content_signals (content);
-
         return true;
     }
 
@@ -660,7 +656,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
         int existing_position = 0;
 
         for (int i = 0; i < tab_view.n_pages; i++) {
-            var tab = (Hdy.TabPage) tab_view.get_nth_page (i);
+            var tab = (Adw.TabPage) tab_view.get_nth_page (i);
             var tab_location = ((ViewContainer) tab.child).location;
             string tab_uri = tab_location.get_uri ();
 
@@ -678,7 +674,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
     /** Compare every tab label with every other and resolve ambiguities **/
     private void check_for_tabs_with_same_name () {
         for (int i = 0; i < tab_view.n_pages; i++) {
-            var tab = (Hdy.TabPage) tab_view.get_nth_page (i);
+            var tab = (Adw.TabPage) tab_view.get_nth_page (i);
             unowned var content = (ViewContainer) tab.child;
             if (content.tab_name == Files.INVALID_TAB_NAME) {
                 set_tab_label (content.tab_name, tab, content.tab_name);
@@ -703,7 +699,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
 
             // Compare with every other tab for same label
             for (int j = 0; j < tab_view.n_pages; j++) {
-                var tab2 = (Hdy.TabPage) tab_view.get_nth_page (j);
+                var tab2 = (Adw.TabPage) tab_view.get_nth_page (j);
                 unowned var content2 = (ViewContainer) tab2.child;
                 if (content2 == content || content2.tab_name == Files.INVALID_TAB_NAME) {
                     continue;
@@ -731,7 +727,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
     }
 
     /* Just to append "as Administrator" when appropriate */
-    private void set_tab_label (string label, Hdy.TabPage tab, string? tooltip = null) {
+    private void set_tab_label (string label, Adw.TabPage tab, string? tooltip = null) {
 
         string lab = label;
         if (Files.is_admin ()) {
@@ -740,15 +736,13 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
 
         tab.title = lab;
 
-        /* Needs change to Granite to allow (visible) tooltip amendment.
-         * This compiles because tab is a widget but the tootip is overridden by that set internally */
         if (tooltip != null) {
             var tt = tooltip;
             if (Files.is_admin ()) {
                 tt += (" " + _("(as Administrator)"));
             }
 
-            tab.tooltip = tt;
+            tab.tooltip = Markup.escape_text (tt);
         }
     }
 
@@ -767,7 +761,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
         }
     }
 
-    private void remove_tab (Hdy.TabPage? tab) {
+    private void remove_tab (Adw.TabPage? tab) {
         if (tab != null) {
             /* Use Idle in case of rapid closing of multiple tabs during restore */
             Idle.add_full (Priority.LOW, () => {
@@ -1013,7 +1007,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
     }
 
     private void action_focus_sidebar () {
-        sidebar.focus ();
+        sidebar.focus_sidebar ();
     }
 
     private void action_focus_current_container () {
@@ -1027,14 +1021,14 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
 
     private void after_undo_redo () {
         if (current_container.slot.directory.is_recent) {
-            get_action_group ("win").activate_action ("refresh", null);
+            ((GLib.ActionGroup) this).activate_action ("refresh", null);
         }
 
         doing_undo_redo = false;
     }
 
     private void connect_to_server () {
-        var dialog = new PF.ConnectServerDialog ((Gtk.Window) this);
+        var dialog = new PF.ConnectServerDialog (this);
         string server_uri = "";
 
         dialog.response.connect ((res) => {
@@ -1079,13 +1073,12 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
         save_geometries ();
         save_tabs ();
 
-        headerbar.destroy (); /* stop unwanted signals if quit while pathbar in focus */
-
         // Prevent saved focused tab changing
         tab_view.notify["selected-page"].disconnect (change_tab);
+        location_bar.cancel ();
 
         for (int i = 0; i < tab_view.n_pages; i++) {
-            var tab_page = (Hdy.TabPage) tab_view.get_nth_page (i);
+            var tab_page = (Adw.TabPage) tab_view.get_nth_page (i);
             ((View.ViewContainer) tab_page.child).close ();
         }
 
@@ -1106,9 +1099,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
 
         app_preferences.set_int ("sidebar-width", sidebar_width);
 
-        var state = get_window ().get_state ();
-        // TODO: replace with Gtk.Window.fullscreened in Gtk4
-        if (is_maximized || Gdk.WindowState.FULLSCREEN in state) {
+        if (maximized || fullscreened) {
             app_preferences.set_enum (
                 "window-state", Files.WindowState.MAXIMIZED
             );
@@ -1117,10 +1108,10 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
                 "window-state", Files.WindowState.NORMAL
             );
 
-            if (!(Gdk.WindowState.TILED in state)) {
+            var toplevel = get_surface () as Gdk.Toplevel;
+            if (toplevel == null || !(Gdk.ToplevelState.TILED in toplevel.state)) {
                 int width, height;
-                // Includes shadow for normal windows (but not maximized or tiled)
-                get_size (out width, out height);
+                get_default_size (out width, out height);
                 app_preferences.set ("window-size", "(ii)", width, height);
             }
         }
@@ -1140,7 +1131,7 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
 
         VariantBuilder vb = new VariantBuilder (new VariantType ("a(uss)"));
         for (int i = 0; i < tab_view.n_pages; i++) {
-            var tab = (Hdy.TabPage) tab_view.get_nth_page (i);
+            var tab = (Adw.TabPage) tab_view.get_nth_page (i);
             var view_container = (ViewContainer) tab.child;
 
             /* Do not save if "File does not exist" or "Does not belong to you" */
@@ -1206,14 +1197,8 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
             if (yield add_tab_by_uri (root_uri, mode)) {
                 restoring_tabs++;
                 var tab = tab_view.selected_page;
-                if (tab != null &&
-                    tab.child != null &&
-                    tip_uri != root_uri) {
-
-                    var view = ((ViewContainer)(tab.child)).view;
-                    if (view != null && view is Miller) {
-                        expand_miller_view ((Miller)view, tip_uri, root_uri);
-                    }
+                if (mode == ViewMode.MILLER_COLUMNS && tab != null && tip_uri != root_uri) {
+                    expand_columns ((ViewContainer) tab.child, tip_uri, root_uri);
                 }
             } else {
                 debug ("Failed to restore tab %s", root_uri);
@@ -1251,12 +1236,11 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
         return restoring_tabs;
     }
 
-    private void expand_miller_view (Miller miller_view, string tip_uri, string unescaped_root_uri) {
-        /* It might be more elegant for Miller.vala to handle this */
+    private void expand_columns (ViewContainer container, string tip_uri, string unescaped_root_uri) {
         var unescaped_tip_uri = FileUtils.sanitize_path (tip_uri, null, true);
 
         if (unescaped_tip_uri == null) {
-            warning ("Invalid tip uri for Miller View");
+            warning ("Invalid tip uri for column view");
             return;
         }
 
@@ -1265,34 +1249,21 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
 
         // If the root location no longer exists do not show the tab at all
         if (!root_location.query_exists ()) {
-            warning ("Invalid root uri for Miller View");
+            warning ("Invalid root uri for column view");
             return;
         }
 
         // If the tip location no longer exists search up the tree for existing folder
         while (!tip_location.equal (root_location) && !tip_location.query_exists ()) {
             tip_location = tip_location.get_parent ();
-            warning ("Invalid tip uri for Miller View - trying parent");
+            warning ("Invalid tip uri for column view - trying parent");
             if (tip_location == null) {
                 tip_location = root_location.dup ();
             }
         }
 
-        var relative_path = root_location.get_relative_path (tip_location);
-        GLib.File gfile;
-
-        if (relative_path != null) {
-            string [] dirs = relative_path.split (GLib.Path.DIR_SEPARATOR_S);
-            string uri = root_location.get_uri ();
-
-            foreach (string dir in dirs) {
-                uri += (GLib.Path.DIR_SEPARATOR_S + dir);
-                gfile = get_file_from_uri (uri);
-
-                miller_view.add_location (gfile, miller_view.current_slot); // MillerView can deal with multiple scroll requests
-            }
-        } else {
-            warning ("Invalid tip uri for Miller View %s", unescaped_tip_uri);
+        if (!tip_location.equal (root_location) && container.view != null) {
+            container.view.user_path_change_request (tip_location, false);
         }
     }
 
@@ -1415,6 +1386,8 @@ public class Files.View.Window : Hdy.ApplicationWindow, Files.View.ViewHost {
     }
 
     public new void grab_focus () {
-        current_container.grab_focus ();
+        if (current_container != null) {
+            current_container.grab_focus ();
+        }
     }
 }
