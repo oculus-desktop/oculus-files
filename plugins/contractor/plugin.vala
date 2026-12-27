@@ -43,16 +43,13 @@ private interface Files.Plugins.ContractorService : Object {
 }
 
 public class Files.Plugins.Contractor : Files.Plugins.Base {
-    private Gtk.Menu menu;
     private Files.File current_directory = null;
     private ContractorService? service = null;
 
     public Contractor () {
     }
 
-    public override void context_menu (Gtk.Widget widget, List<Files.File> gof_files) {
-        menu = widget as Gtk.Menu;
-
+    public override void context_menu (Files.PluginMenu menu, List<Files.File> gof_files) {
         GLib.File[] files = null;
         string[] mimetypes = {};
 
@@ -99,59 +96,48 @@ public class Files.Plugins.Contractor : Files.Plugins.Base {
             return;
         }
 
-        add_menuitem (menu, new Gtk.SeparatorMenuItem ());
-
-        var action_group = new SimpleActionGroup ();
-        menu.insert_action_group ("contractor", action_group);
-
-        var submenus = new HashTable<string, Gtk.Menu> (str_hash, str_equal);
+        var section = new GLib.Menu ();
+        var submenus = new HashTable<string, GLib.Menu> (str_hash, str_equal);
 
         for (int i = 0; i < contracts.length; i++) {
-            var id = contracts[i].id;
-            var action = new SimpleAction ("contract-%i".printf (i), null);
-            action.activate.connect (() => {
-                try {
-                    service.execute_with_uri_list (id, uris);
-                } catch (Error err) {
-                    warning (err.message);
-                }
-            });
-
-            action_group.add_action (action);
-
-            var menu_item = new Gtk.MenuItem.with_label (contracts[i].name) {
-                action_name = "contractor.contract-%i".printf (i)
-            };
-
+            var name = menu.add_action (contract_action ("contract-%i".printf (i), contracts[i].id, uris));
+            /* A contract's name is not a mnemonic */
+            var label = contracts[i].name.replace ("_", "__");
             if (contracts[i].submenu == "") {
-                add_menuitem (menu, menu_item);
+                section.append (label, name);
             } else {
-                var submenu = get_submenu (submenus, contracts[i].submenu);
-                submenu.append (menu_item);
-                menu_item.show ();
+                get_submenu (section, submenus, contracts[i].submenu).append (label, name);
             }
         }
+
+        menu.menu.append_section (null, section);
+    }
+
+    /* A method of its own, so that the action holds what it runs and not the menu that has it */
+    private SimpleAction contract_action (string name, string id, string[] uris) {
+        var action = new SimpleAction (name, null);
+        action.activate.connect (() => {
+            try {
+                service.execute_with_uri_list (id, uris);
+            } catch (Error err) {
+                warning (err.message);
+            }
+        });
+
+        return action;
     }
 
     /* The menu for a "Parent/Child" path, made where its first entry is listed */
-    private Gtk.Menu get_submenu (HashTable<string, Gtk.Menu> submenus, string path) {
+    private GLib.Menu get_submenu (GLib.Menu top, HashTable<string, GLib.Menu> submenus, string path) {
         var existing = submenus[path];
         if (existing != null) {
             return existing;
         }
 
         var slash = path.last_index_of_char ('/');
-        var submenu = new Gtk.Menu ();
-        var item = new Gtk.MenuItem.with_label (path.substring (slash + 1)) {
-            submenu = submenu
-        };
-
-        if (slash > 0) {
-            get_submenu (submenus, path.substring (0, slash)).append (item);
-            item.show ();
-        } else {
-            add_menuitem (menu, item);
-        }
+        var submenu = new GLib.Menu ();
+        var parent = slash > 0 ? get_submenu (top, submenus, path.substring (0, slash)) : top;
+        parent.append_submenu (path.substring (slash + 1).replace ("_", "__"), submenu);
 
         submenus[path] = submenu;
         return submenu;
@@ -159,12 +145,6 @@ public class Files.Plugins.Contractor : Files.Plugins.Base {
 
     public override void directory_loaded (Gtk.ApplicationWindow window, Files.AbstractSlot view, Files.File directory) {
         current_directory = directory;
-    }
-
-    private void add_menuitem (Gtk.Menu menu, Gtk.MenuItem menu_item) {
-        menu.append (menu_item);
-        menu_item.show ();
-        plugins.menuitem_references.add (menu_item);
     }
 
     private static string[] get_mimetypes (List<Files.File> files) {

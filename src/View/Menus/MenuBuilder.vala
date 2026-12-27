@@ -23,6 +23,16 @@ public class Files.MenuBuilder : GLib.Object {
         }
     }
 
+    /* Takes the sections of another menu, each set off as its own */
+    public void append_sections (GLib.MenuModel model) {
+        if (model.get_n_items () > 0) {
+            separator ();
+            for (int i = 0; i < model.get_n_items (); i++) {
+                menu.append_item (new GLib.MenuItem.from_model (model, i));
+            }
+        }
+    }
+
     public GLib.Menu finish () {
         separator ();
         return menu;

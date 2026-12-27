@@ -19,9 +19,9 @@
 
 public class Files.Plugins.SendByEmail : Files.Plugins.Base {
     private GLib.File[] files;
-    private Gdk.Window? parent;
+    private Gdk.Surface? parent;
 
-    public override void context_menu (Gtk.Widget widget, List<Files.File> gof_files) {
+    public override void context_menu (Files.PluginMenu menu, List<Files.File> gof_files) {
         if (gof_files == null || gof_files.length () == 0) {
             return;
         }
@@ -31,27 +31,15 @@ public class Files.Plugins.SendByEmail : Files.Plugins.Base {
             return;
         }
 
-        var email_action = new SimpleAction ("send", null);
+        var email_action = new SimpleAction ("email", null);
         email_action.activate.connect (action_email);
 
-        var action_group = new SimpleActionGroup ();
-        action_group.add_action (email_action);
+        var section = new GLib.Menu ();
+        section.append (_("Send by Email"), menu.add_action (email_action));
+        menu.menu.append_section (null, section);
 
-        var separator = new Gtk.SeparatorMenuItem ();
-
-        var send_by_email_menuitem = new Gtk.MenuItem.with_label (_("Send by Email")) {
-            action_name = "email.send"
-        };
-
-        var menu = (Gtk.Menu) widget;
-        menu.append (separator);
-        menu.append (send_by_email_menuitem);
-        menu.insert_action_group ("email", action_group);
-
-        plugins.menuitem_references.add (separator);
-        plugins.menuitem_references.add (send_by_email_menuitem);
-
-        parent = menu.get_toplevel ().get_window ();
+        var window = menu.widget.get_root () as Gtk.Window;
+        parent = window != null ? window.get_surface () : null;
     }
 
     private static GLib.File[] get_file_array (List<Files.File> files) {
@@ -120,23 +108,21 @@ public class Files.Plugins.SendByEmail : Files.Plugins.Base {
     }
 
     private async string window_export () {
-        if (parent is Gdk.X11.Window) {
-            var xid = ((Gdk.X11.Window) parent).get_xid ();
+        if (parent is Gdk.X11.Surface) {
+            var xid = ((Gdk.X11.Surface) parent).get_xid ();
             return "x11:%x".printf ((uint) xid);
-        } else if (parent is Gdk.Wayland.Window) {
+        } else if (parent is Gdk.Wayland.Toplevel) {
             var handle = "wayland:";
-            ((Gdk.Wayland.Window) parent).export_handle ((w, h) => {
-                handle += h;
+            var asked = ((Gdk.Wayland.Toplevel) parent).export_handle ((toplevel, exported) => {
+                handle += exported;
                 window_export.callback ();
             });
-            yield;
 
-            if (handle != "wayland:") {
-                return handle;
+            if (asked) {
+                yield;
             }
 
-            return "";
-
+            return handle != "wayland:" ? handle : "";
         } else {
             warning ("Unknown windowing system, not exporting window");
             return "";

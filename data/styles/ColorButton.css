@@ -1,7 +1,32 @@
-.color-button.none check {
-    background: @base_color;
-    color: mix(@text_color, @base_color, 0.5);
-    min-height: 14px;
-    min-width: 14px;
-    -gtk-icon-source: -gtk-icontheme("close-symbolic");
+/* The colour tags in a context menu */
+.color-tags {
+    padding: 3px 6px;
+}
+
+.color-tags check {
+    min-height: 16px;
+    min-width: 16px;
+    margin: 0;
+    padding: 0;
+    border-radius: 50%;
+}
+
+.color-tags .none check {
+    -gtk-icon-source: -gtk-icontheme("window-close-symbolic");
+    -gtk-icon-size: 10px;
+}
+
+.color-tags .blue check { background-color: #64baff; }
+.color-tags .mint check { background-color: #43d6b5; }
+.color-tags .green check { background-color: #9bdb4d; }
+.color-tags .yellow check { background-color: #ffe16b; }
+.color-tags .orange check { background-color: #ffc27d; }
+.color-tags .red check { background-color: #ff8c82; }
+.color-tags .pink check { background-color: #f4679d; }
+.color-tags .purple check { background-color: #cd9ef7; }
+.color-tags .brown check { background-color: #a3907c; }
+.color-tags .slate check { background-color: #95a3ab; }
+
+.color-tags check:checked {
+    color: #333;
 }

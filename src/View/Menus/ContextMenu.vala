@@ -267,15 +267,22 @@ public class Files.ContextMenu : GLib.Object {
         if (!view.in_trash && chooser == null) {
             // We send the actual files - it is up to the plugin to extract target
             // if needed.  Color tag plugin needs actual file, others need target
-            menu.separator ();
             plugins.hook_context_menu (plugin_menu, view.get_selected_files ());
-            for (int i = 0; i < plugin_menu.menu.get_n_items (); i++) {
-                menu.append (new GLib.MenuItem.from_model (plugin_menu.menu, i));
+
+            unowned var files = view.get_selected_files ();
+            var wallpaper = files != null && files.next == null && "image" in (files.data.content_type ?? "");
+            var count = plugin_menu.menu.get_n_items ();
+            if (wallpaper && count > 0) {
+                /* Under the last plugin's items, with no separator of its own */
+                var last = plugin_menu.menu.get_item_link (count - 1, GLib.Menu.LINK_SECTION) as GLib.Menu;
+                if (last != null) {
+                    last.append (_("Set as Wallpaper"), "common.set-wallpaper");
+                    wallpaper = false;
+                }
             }
 
-            if (view.get_selected_files () != null && view.get_selected_files ().next == null &&
-                "image" in (view.get_selected_files ().data.content_type ?? "")) {
-
+            menu.append_sections (plugin_menu.menu);
+            if (wallpaper) {
                 menu.add (_("Set as Wallpaper"), "common.set-wallpaper");
             }
         }

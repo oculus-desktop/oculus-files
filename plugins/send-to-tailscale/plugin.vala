@@ -20,7 +20,7 @@ public class Files.Plugins.SendToTailscale : Files.Plugins.Base {
 
     private DBusConnection? bus = null;
 
-    public override void context_menu (Gtk.Widget widget, List<Files.File> gof_files) {
+    public override void context_menu (Files.PluginMenu menu, List<Files.File> gof_files) {
         if (gof_files == null || gof_files.length () == 0) {
             return;
         }
@@ -30,19 +30,13 @@ public class Files.Plugins.SendToTailscale : Files.Plugins.Base {
             return;
         }
 
-        var menu = (Gtk.Menu) widget;
+        var section = new GLib.Menu ();
 
         // A single folder can be shared with the tailnet (Tailscale Serve); the sign-off for making it public lives in Settings
         if (gof_files.length () == 1 && gof_files.data.is_directory && gof_files.data.location.get_path () != null) {
             var folder = gof_files.data.location.get_path ();
-            var separator = new Gtk.SeparatorMenuItem ();
-            var share_item = new Gtk.MenuItem.with_label (_("Share Over Tailscale"));
-            share_item.activate.connect (() => share_folder (folder));
-            menu.append (separator);
-            menu.append (share_item);
-            menu.show_all ();
-            plugins.menuitem_references.add (separator);
-            plugins.menuitem_references.add (share_item);
+            section.append (_("Share Over Tailscale"), menu.add_action (share_action (folder)));
+            menu.menu.append_section (null, section);
             return;
         }
 
@@ -51,32 +45,34 @@ public class Files.Plugins.SendToTailscale : Files.Plugins.Base {
             return;
         }
 
-        var submenu = new Gtk.Menu ();
+        var submenu = new GLib.Menu ();
+        var send_name = menu.add_action (send_action (paths));
         foreach (var device in devices) {
-            var item = new Gtk.MenuItem.with_label (device.label);
-            var address = device.address;
-            item.activate.connect (() => send (address, paths));
-            submenu.append (item);
+            var item = new GLib.MenuItem (device.label.replace ("_", "__"), null);
+            item.set_action_and_target_value (send_name, new Variant.string (device.address));
+            submenu.append_item (item);
         }
 
         if (devices.length == 0) {
-            var none = new Gtk.MenuItem.with_label (_("No Devices Online")) {
-                sensitive = false
-            };
-            submenu.append (none);
+            /* Insensitive, as no such action exists */
+            submenu.append (_("No Devices Online"), "plugins.tailscale-no-devices");
         }
 
-        var separator = new Gtk.SeparatorMenuItem ();
-        var send_item = new Gtk.MenuItem.with_label (_("Send to Device…")) {
-            submenu = submenu
-        };
+        section.append_submenu (_("Send to Device…"), submenu);
+        menu.menu.append_section (null, section);
+    }
 
-        menu.append (separator);
-        menu.append (send_item);
-        menu.show_all ();
+    /* Made in methods of their own, so that the actions hold what they act on and not the menu that has them */
+    private SimpleAction share_action (string folder) {
+        var action = new SimpleAction ("tailscale-share", null);
+        action.activate.connect (() => share_folder (folder));
+        return action;
+    }
 
-        plugins.menuitem_references.add (separator);
-        plugins.menuitem_references.add (send_item);
+    private SimpleAction send_action (string[] paths) {
+        var action = new SimpleAction ("tailscale-send", VariantType.STRING);
+        action.activate.connect ((address) => send (address.get_string (), paths));
+        return action;
     }
 
     private class Device {

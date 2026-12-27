@@ -38,14 +38,13 @@ public class Files.Plugins.Trash : Files.Plugins.Base {
             foreach (var entry in actionbars.entries) {
                 var actionbar = entry.value;
                 if (actionbar.get_parent () != null) {
-                    set_actionbar (actionbar);
+                    set_actionbar ();
                 } else {
                     to_remove.add (entry);
                 }
             }
 
             foreach (var closed in to_remove) {
-                closed.value.destroy ();
                 actionbars.unset (closed.key);
             }
         });
@@ -66,14 +65,14 @@ public class Files.Plugins.Trash : Files.Plugins.Base {
                     margin_top = 4,
                     margin_bottom = 3
                 };
-                delete_button.get_style_context ().add_class (Gtk.STYLE_CLASS_DESTRUCTIVE_ACTION);
+                delete_button.add_css_class ("destructive-action");
 
                 var size_group = new Gtk.SizeGroup (Gtk.SizeGroupMode.HORIZONTAL);
                 size_group.add_widget (restore_button);
                 size_group.add_widget (delete_button);
 
                 actionbar = new Gtk.ActionBar ();
-                actionbar.get_style_context ().add_class (Gtk.STYLE_CLASS_FLAT);
+                actionbar.add_css_class ("flat");
                 actionbar.pack_end (delete_button);
                 actionbar.pack_end (restore_button);
 
@@ -113,20 +112,20 @@ public class Files.Plugins.Trash : Files.Plugins.Base {
                 });
 
                 view.add_extra_action_widget (actionbar);
-                actionbar.show_all ();
                 actionbars.@set (view, actionbar);
             }
         } else if (actionbar != null) {  /* not showing trash directory */
             actionbars.unset (view);
-            actionbar.destroy ();
-            actionbar = null;
+            var box = actionbar.get_parent () as Gtk.Box;
+            if (box != null) {
+                box.remove (actionbar);
+            }
         }
     }
 
-    private void set_actionbar (Gtk.Widget bar) {
+    private void set_actionbar () {
         restore_button.sensitive = !trash_is_empty;
         delete_button.sensitive = !trash_is_empty;
-        bar.show_all ();
     }
 }
 

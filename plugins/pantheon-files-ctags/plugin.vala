@@ -34,31 +34,25 @@ public class Files.Plugins.CTags : Files.Plugins.Base {
         }
     }
 
-    public override void context_menu (Gtk.Widget widget, GLib.List<Files.File> selected_files) {
+    public override void context_menu (Files.PluginMenu menu, GLib.List<Files.File> selected_files) {
         if (selected_files == null) {
             return;
         }
 
-        var menu = widget as Gtk.Menu;
-        var color_menu_item = new ColorWidget ();
+        var color_row = new ColorWidget ();
         current_selected_files = selected_files.copy_deep ((GLib.CopyFunc) GLib.Object.ref);
 
         /* Check the colors currently set */
         foreach (Files.File gof in current_selected_files) {
-            color_menu_item.check_color (gof.color);
+            color_row.check_color (gof.color);
         }
 
-        color_menu_item.color_changed.connect ((ncolor) => {
-            set_color.begin (current_selected_files, ncolor);
-        });
-
-        add_menuitem (menu, new Gtk.SeparatorMenuItem ());
-        add_menuitem (menu, color_menu_item);
+        color_row.color_changed.connect (on_color_changed);
+        menu.add_custom ("color-tags", color_row);
     }
 
-    private void add_menuitem (Gtk.Menu menu, Gtk.MenuItem menu_item) {
-        menu.append (menu_item);
-        menu_item.show ();
+    private void on_color_changed (int color) {
+        set_color.begin (current_selected_files, color);
     }
 
     private async void set_color (GLib.List<Files.File> files, int n) throws Error {
@@ -91,131 +85,68 @@ public class Files.Plugins.CTags : Files.Plugins.Base {
         }
     }
 
-    private class ColorButton : Gtk.CheckButton {
-        private static Gtk.CssProvider css_provider;
-        public string color_name { get; construct; }
+    /* The row of colours in a context menu. The menu stays open while they are used */
+    private class ColorWidget : Gtk.Box {
+        public signal void color_changed (int ncolor);
+        /* In the order of Files.Preferences.TAGS_COLORS, after "none" */
+        private const string[] COLORS = {
+            "none", "blue", "mint", "green", "yellow", "orange", "red", "pink", "purple", "brown", "slate"
+        };
+
+        private Gtk.CheckButton[] buttons = {};
+        private bool updating = false;
 
         static construct {
-            css_provider = new Gtk.CssProvider ();
+            var css_provider = new Gtk.CssProvider ();
             css_provider.load_from_resource ("/com/oculusdesktop/files/ColorButton.css");
-        }
-
-        public ColorButton (string color_name) {
-            Object (color_name: color_name);
+            Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css_provider,
+                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
         }
 
         construct {
-            var style_context = get_style_context ();
-            style_context.add_provider (css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-            style_context.add_class (Granite.STYLE_CLASS_COLOR_BUTTON);
-            style_context.add_class (color_name);
-        }
-    }
+            orientation = Gtk.Orientation.HORIZONTAL;
+            spacing = 3;
+            add_css_class ("color-tags");
 
-    private class ColorWidget : Gtk.MenuItem {
-        public signal void color_changed (int ncolor);
-        private Gee.ArrayList<ColorButton> color_buttons;
-        private const int COLORBOX_SPACING = 3;
-
-        construct {
-            var color_button_remove = new ColorButton ("none");
-            color_buttons = new Gee.ArrayList<ColorButton> ();
-            color_buttons.add (new ColorButton ("blue"));
-            color_buttons.add (new ColorButton ("mint"));
-            color_buttons.add (new ColorButton ("green"));
-            color_buttons.add (new ColorButton ("yellow"));
-            color_buttons.add (new ColorButton ("orange"));
-            color_buttons.add (new ColorButton ("red"));
-            color_buttons.add (new ColorButton ("pink"));
-            color_buttons.add (new ColorButton ("purple"));
-            color_buttons.add (new ColorButton ("brown"));
-            color_buttons.add (new ColorButton ("slate"));
-
-            var colorbox = new Gtk.Grid () {
-                column_spacing = COLORBOX_SPACING,
-                margin_start = 3,
-                halign = Gtk.Align.START
-            };
-
-            colorbox.add (color_button_remove);
-
-            for (int i = 0; i < color_buttons.size; i++) {
-                colorbox.add (color_buttons[i]);
+            foreach (unowned var color in COLORS) {
+                var button = new Gtk.CheckButton ();
+                button.add_css_class ("color-button");
+                button.add_css_class (color);
+                button.notify["active"].connect (on_toggled);
+                buttons += button;
+                append (button);
             }
-
-            add (colorbox);
-
-            try {
-                string css = ".nohover { background: none; }";
-
-                var css_provider = new Gtk.CssProvider ();
-                css_provider.load_from_data (css, -1);
-
-                var style_context = get_style_context ();
-                style_context.add_provider (css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-                style_context.add_class ("nohover");
-            } catch (GLib.Error e) {
-                warning ("Failed to parse css style : %s", e.message);
-            }
-
-            show_all ();
-
-            // Cannot use this for every button due to this being a MenuItem
-            button_press_event.connect (button_pressed_cb);
-        }
-
-        private void clear_checks () {
-            color_buttons.foreach ((b) => { b.active = false; return true;});
         }
 
         public void check_color (int color) {
-            if (color <= 0 || color > color_buttons.size) {
+            if (color <= 0 || color >= buttons.length) {
                 return;
             }
 
-            color_buttons[color - 1].active = true;
+            updating = true;
+            buttons[color].active = true;
+            updating = false;
         }
 
-        private bool button_pressed_cb (Gdk.EventButton event) {
-            var color_button_width = color_buttons[0].get_allocated_width ();
-
-            int y0 = (get_allocated_height () - color_button_width) / 2;
-            int x0 = COLORBOX_SPACING + color_button_width;
-
-            double ex, ey;
-            event.get_coords (out ex, out ey);
-            if (ey < y0 || ey > y0 + color_button_width) {
-                return true;
+        /* A click on a colour, checked or not, gives the files that colour alone */
+        private void on_toggled (Object object, ParamSpec pspec) {
+            if (updating) {
+                return;
             }
 
-            if (Gtk.StateFlags.DIR_RTL in get_style_context ().get_state ()) {
-                var width = get_allocated_width ();
-                int x = width - 27;
-                for (int i = 0; i < Files.Preferences.TAGS_COLORS.length; i++) {
-                    if (ex <= x && ex >= x - color_button_width) {
-                        color_changed (i);
-                        clear_checks ();
-                        check_color (i);
-                        break;
+            for (int i = 0; i < buttons.length; i++) {
+                if (buttons[i] == object) {
+                    color_changed (i);
+                    updating = true;
+                    foreach (unowned var button in buttons) {
+                        button.active = false;
                     }
 
-                    x -= x0;
-                }
-            } else {
-                int x = 27;
-                for (int i = 0; i < Files.Preferences.TAGS_COLORS.length; i++) {
-                    if (ex >= x && ex <= x + color_button_width) {
-                        color_changed (i);
-                        clear_checks ();
-                        check_color (i);
-                        break;
-                    }
-
-                    x += x0;
+                    updating = false;
+                    check_color (i);
+                    break;
                 }
             }
-
-            return true;
         }
     }
 }
