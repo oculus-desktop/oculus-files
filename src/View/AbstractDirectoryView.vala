@@ -262,7 +262,22 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
     }
 
     public virtual void focus_view () {
-        view.child_focus (Gtk.DirectionType.TAB_FORWARD);
+        if (view.child_focus (Gtk.DirectionType.TAB_FORWARD)) {
+            return;
+        }
+
+        /* A folder just shown has no cell to take the keyboard until it is laid out. Without this the window is left
+         * with no focus at all, and no key does anything. */
+        int frames = 0;
+        view.add_tick_callback ((widget) => {
+            var root = widget.get_root ();
+            if (root == null || root.get_focus () != null) {
+                return Source.REMOVE; // Something else has the keyboard by now
+            }
+
+            return widget.child_focus (Gtk.DirectionType.TAB_FORWARD) || ++frames > 10
+                   ? Source.REMOVE : Source.CONTINUE;
+        });
     }
 
     /* The folder shown where something is dropped on no item */
