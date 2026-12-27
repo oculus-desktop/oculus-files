@@ -55,7 +55,7 @@ public class Files.Plugins.CTags : Files.Plugins.Base {
         set_color.begin (current_selected_files, color);
     }
 
-    private async void set_color (GLib.List<Files.File> files, int n) throws Error {
+    private async void set_color (GLib.List<Files.File> files, int n) {
         foreach (unowned Files.File file in files) {
             if (!(file is Files.File)) {
                 continue;
@@ -70,7 +70,13 @@ public class Files.Plugins.CTags : Files.Plugins.Base {
 
             if (target_file.color != n) {
                 target_file.color = n;
-                target_file.location.set_attribute_string ("metadata::color-tag", n.to_string (), FileQueryInfoFlags.NONE);
+                /* A file that can't keep its tag must not leave the ones after it untagged */
+                try {
+                    target_file.location.set_attribute_string ("metadata::color-tag", n.to_string (),
+                                                               FileQueryInfoFlags.NONE);
+                } catch (Error e) {
+                    warning ("Could not tag %s: %s", target_file.uri, e.message);
+                }
             }
         }
 
@@ -112,7 +118,8 @@ public class Files.Plugins.CTags : Files.Plugins.Base {
                 var button = new Gtk.CheckButton ();
                 button.add_css_class ("color-button");
                 button.add_css_class (color);
-                button.notify["active"].connect (on_toggled);
+                /* Not notify::active: GTK may send that once the handler has ended, which would answer itself */
+                button.toggled.connect (on_toggled);
                 buttons += button;
                 append (button);
             }
@@ -129,13 +136,13 @@ public class Files.Plugins.CTags : Files.Plugins.Base {
         }
 
         /* A click on a colour, checked or not, gives the files that colour alone */
-        private void on_toggled (Object object, ParamSpec pspec) {
+        private void on_toggled (Gtk.CheckButton toggled) {
             if (updating) {
                 return;
             }
 
             for (int i = 0; i < buttons.length; i++) {
-                if (buttons[i] == object) {
+                if (buttons[i] == toggled) {
                     color_changed (i);
                     updating = true;
                     foreach (unowned var button in buttons) {
