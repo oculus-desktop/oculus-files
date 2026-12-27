@@ -144,8 +144,6 @@ public class Files.Application : Gtk.Application {
 
     public override void startup () {
         base.startup ();
-        /* Granite.init () asks the desktop portal for the colour scheme and accent, and waits for the answer. The
-         * desktop portal waits for this process while it starts, so the dialogs take the style without it. */
         if (portal_mode) {
             PortalStyle.apply ();
         } else {

@@ -506,6 +506,7 @@ public class Files.FileChooserPortal : Object {
 
         var replace_button = replace_dialog.add_button (_("Replace"), Gtk.ResponseType.YES);
         replace_button.add_css_class ("destructive-action");
+        replace_button.add_css_class ("destructive"); /* Granite's name for it */
 
         return replace_dialog;
     }

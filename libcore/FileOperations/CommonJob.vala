@@ -488,6 +488,7 @@ public class Files.FileOperations.CommonJob {
                 unowned Gtk.Widget button = dialog.add_button (title, response_id);
                 if (title == DELETE || title == DELETE_ALL || title == EMPTY_TRASH) {
                     button.add_css_class ("destructive-action");
+                    button.add_css_class ("destructive"); /* Granite's name for it */
                 }
 
                 response_id++;

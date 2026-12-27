@@ -4,9 +4,10 @@
  */
 
 /**
- * The style Granite.init () gives an app, for the file chooser portal. Granite reads the light or dark preference and
- * the accent colour from the desktop portal, which is waiting for this process while it starts. GTK takes the
- * preference from its settings here, and the accent is read from the account, as the settings portal does.
+ * The file chooser portal must not call the desktop portal, which waits for this process while it starts. GTK and
+ * libadwaita are told so through the environment (see main.vala). Granite has no such switch and asks the desktop portal
+ * for the accent colour and the clock format, so every call to it on the session bus is sent to a name nobody owns: it
+ * fails at once and Granite takes its defaults. The accent is read from the account instead, as the settings portal does.
  */
 namespace Files.PortalStyle {
     private const string[] ACCENTS = {
@@ -14,33 +15,47 @@ namespace Files.PortalStyle {
         "#8a715e", "#667885", "#e7c591"
     };
 
-    private Gtk.CssProvider style;
+    private DBusConnection session_bus;
+
+    /* Before anything else uses the session bus */
+    public void block_desktop_portal () {
+        try {
+            session_bus = Bus.get_sync (BusType.SESSION);
+        } catch (Error e) {
+            critical ("No session bus: %s", e.message);
+            return;
+        }
+
+        /* Runs on the D-Bus worker thread */
+        session_bus.add_filter ((connection, message, incoming) => {
+            var path = message.get_path ();
+            if (incoming || message.get_message_type () != DBusMessageType.METHOD_CALL ||
+                path == null || !path.has_prefix ("/org/freedesktop/portal/")) {
+                return message;
+            }
+
+            try {
+                var refused = message.copy ();
+                refused.set_destination ("com.oculusdesktop.files.NoPortal");
+                return refused;
+            } catch (Error e) {
+                critical (e.message);
+                return null;
+            }
+        });
+    }
 
     public void apply () {
+        Granite.init ();
+
         var display = Gdk.Display.get_default ();
-        var settings = Gtk.Settings.get_default ();
-        settings.gtk_theme_name = "Granite-empty";
-        Gtk.IconTheme.get_for_display (display).add_resource_path ("/io/elementary/granite");
-
-        style = new Gtk.CssProvider ();
-        style.load_from_resource ("/io/elementary/granite/Gtk.css");
-        Gtk.StyleContext.add_provider_for_display (display, style, Gtk.STYLE_PROVIDER_PRIORITY_THEME);
-
         var accent = new Gtk.CssProvider ();
-        accent.load_from_string (":root { --accent-color: %s; }".printf (accent_color (settings.gtk_theme_name)));
-        Gtk.StyleContext.add_provider_for_display (display, accent, Gtk.STYLE_PROVIDER_PRIORITY_THEME + 2);
-
-        follow_color_scheme ();
-        settings.notify["gtk-interface-color-scheme"].connect (follow_color_scheme);
+        accent.load_from_string (":root { --accent-color: %s; }".printf (accent_color ()));
+        /* Over the one Granite adds for its default accent */
+        Gtk.StyleContext.add_provider_for_display (display, accent, Gtk.STYLE_PROVIDER_PRIORITY_THEME + 3);
     }
 
-    private void follow_color_scheme () {
-        style.prefers_color_scheme = Gtk.Settings.get_default ().gtk_interface_color_scheme ==
-                                     Gtk.InterfaceColorScheme.DARK ? Gtk.InterfaceColorScheme.DARK :
-                                                                     Gtk.InterfaceColorScheme.LIGHT;
-    }
-
-    private string accent_color (string theme) {
+    private string accent_color () {
         var index = 0;
         try {
             var bus = Bus.get_sync (BusType.SYSTEM);

@@ -168,6 +168,7 @@ public class Files.FileConflictDialog : Granite.MessageDialog {
 
         replace_button = (Gtk.Button) add_button (_("Replace"), ResponseType.REPLACE);
         replace_button.add_css_class ("destructive-action");
+        replace_button.add_css_class ("destructive"); /* Granite's name for it */
 
         var comparison_grid = new Gtk.Grid () {
             column_spacing = 6,

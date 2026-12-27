@@ -29,6 +29,7 @@ public static int main (string[] args) {
         var debug = Environment.get_variable ("GDK_DEBUG");
         Environment.set_variable ("GDK_DEBUG", debug != null ? debug + ",no-portals" : "no-portals", true);
         Environment.set_variable ("ADW_DISABLE_PORTAL", "1", true);
+        Files.PortalStyle.block_desktop_portal ();
     }
 
     var application = new Files.Application ();

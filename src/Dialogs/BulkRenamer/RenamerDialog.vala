@@ -71,6 +71,7 @@ public class Files.RenamerDialog : Granite.Dialog {
 
         var rename_button = add_button (_("Rename"), Gtk.ResponseType.APPLY);
         rename_button.add_css_class ("suggested-action");
+        rename_button.add_css_class ("suggested"); /* Granite's name for it */
         renamer.bind_property (
             "can-rename", rename_button, "sensitive", DEFAULT | SYNC_CREATE
         );
@@ -341,6 +342,7 @@ public class Files.RenamerDialog : Granite.Dialog {
 
         var apply_button = new Gtk.Button.with_label (_("Apply"));
         apply_button.add_css_class ("suggested-action");
+        apply_button.add_css_class ("suggested"); /* Granite's name for it */
 
         var cancel_button = new Gtk.Button.with_label (_("Cancel"));
 

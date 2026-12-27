@@ -297,6 +297,7 @@ public class Files.View.ChooserWindow : Gtk.ApplicationWindow, Files.View.ViewHo
             sensitive = false
         };
         accept_button.add_css_class ("suggested-action");
+        accept_button.add_css_class ("suggested"); /* Granite's name for it */
         accept_button.clicked.connect (accept);
 
         var buttons = new Gtk.Box (HORIZONTAL, 6) {

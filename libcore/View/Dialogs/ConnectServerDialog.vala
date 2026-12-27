@@ -215,12 +215,14 @@ public class PF.ConnectServerDialog : Granite.Dialog {
 
         connect_button = new Gtk.Button.with_label (_("Connect"));
         connect_button.add_css_class ("suggested-action");
+        connect_button.add_css_class ("suggested"); /* Granite's name for it */
         connect_button.clicked.connect (on_connect_clicked);
 
         continue_button = new Gtk.Button.with_label (_("Continue")) {
             visible = false
         };
         continue_button.add_css_class ("suggested-action");
+        continue_button.add_css_class ("suggested"); /* Granite's name for it */
         continue_button.clicked.connect (on_continue_clicked);
 
         var button_box = new Gtk.Box (HORIZONTAL, 6) {

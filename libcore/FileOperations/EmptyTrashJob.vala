@@ -101,6 +101,7 @@ public class Files.FileOperations.EmptyTrashJob : CommonJob {
 
                 unowned var empty_button = message_dialog.add_button (EMPTY_TRASH, Gtk.ResponseType.YES);
                 empty_button.add_css_class ("destructive-action");
+                empty_button.add_css_class ("destructive"); /* Granite's name for it */
 
                 message_dialog.response.connect ((response) => {
                     if (response == Gtk.ResponseType.YES) {

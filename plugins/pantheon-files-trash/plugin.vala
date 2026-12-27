@@ -66,6 +66,7 @@ public class Files.Plugins.Trash : Files.Plugins.Base {
                     margin_bottom = 3
                 };
                 delete_button.add_css_class ("destructive-action");
+                delete_button.add_css_class ("destructive"); /* Granite's name for it */
 
                 var size_group = new Gtk.SizeGroup (Gtk.SizeGroupMode.HORIZONTAL);
                 size_group.add_widget (restore_button);
