@@ -31,6 +31,7 @@ namespace Files.View.Chrome {
         private Gtk.Revealer admin_revealer;
         private SearchResults search_results;
         private DndHandler dnd_handler = new DndHandler ();
+        private Files.BreadcrumbMenu? crumb_menu = null;
 
         private string displayed_path = "";
         private GLib.File? search_location = null;
@@ -336,10 +337,22 @@ namespace Files.View.Chrome {
             }
         }
 
+        private void on_crumb_menu_path_chosen (string path, Files.OpenFlag flag) {
+            path_change_request (path, flag);
+        }
+
         private void on_crumb_context_menu (int index, double x, double y) {
             unowned var path = crumb_path (index);
             if (path != null && !in_chooser) {
-                Files.Stubs.show_breadcrumb_menu (crumbs, path, x, y);
+                Graphene.Point point = {};
+                crumbs.compute_point (this, { (float) x, (float) y }, out point);
+                if (crumb_menu != null) {
+                    crumb_menu.close ();
+                }
+
+                crumb_menu = new Files.BreadcrumbMenu (this, path, point.x, point.y);
+                crumb_menu.path_chosen.connect (on_crumb_menu_path_chosen);
+                crumb_menu.popup ();
             }
         }
 

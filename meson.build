@@ -107,7 +107,6 @@ project_config_dep = declare_dependency(
 gnome = import('gnome')
 
 subdir('libcore')
-# The file chooser and the plugins are still GTK 3 code, and the application's dialogs and menus
 if get_option('app')
     portal_dep = dependency('libportal')
     portal_gtk4_dep = dependency('libportal-gtk4')

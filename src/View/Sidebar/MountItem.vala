@@ -78,6 +78,7 @@ public class Sidebar.MountItem : Sidebar.BookmarkItem {
         this.own_mount = volume == null ? mount : null;
         this.uuid = uuid ?? uri; //uuid fallsback to uri
         pinned = true;
+        draggable = false;
         editable = false;
 
         if (volume != null && volume.get_mount () == null) {
@@ -233,8 +234,7 @@ public class Sidebar.MountItem : Sidebar.BookmarkItem {
 
         var current = mount;
         if (list.sidebar != null && (current != null || uri == Files.ROOT_FS_URI)) {
-            var root = current != null ? current.get_root () : File.new_for_uri ("file:///");
-            Files.Stubs.show_volume_properties (list.sidebar, root, volume, drive);
+            new Files.View.VolumePropertiesWindow (current, (Gtk.Window) list.sidebar.get_root ());
         }
     }
 

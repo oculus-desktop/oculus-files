@@ -51,9 +51,7 @@ public class Files.View.VolumePropertiesWindow : AbstractPropertiesDialog {
         }
 
         /* Build the header box */
-        var file_icon = new Gtk.Image.from_gicon (mount_icon, Gtk.IconSize.DIALOG) {
-            pixel_size = 48
-        };
+        var file_icon = new Gtk.Image.from_gicon (mount_icon);
 
         if (file_icon != null) {
             var emblems_list = new GLib.List<string> ();
@@ -93,6 +91,6 @@ public class Files.View.VolumePropertiesWindow : AbstractPropertiesDialog {
         }
 
         create_storage_bar (info, 3);
-        show_all ();
+        present ();
     }
 }

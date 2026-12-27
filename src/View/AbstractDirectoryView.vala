@@ -60,7 +60,6 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
     public Files.ListModel model { get; private set; }
     public Marble.FileView view { get; private set; }
 
-    public bool singleclick_select { get; set; }
     public bool in_recent { get; private set; default = false; }
     public bool in_trash { get; private set; default = false; }
     public bool in_network_root { get; private set; default = false; }
@@ -69,7 +68,8 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
     public GLib.List<GLib.AppInfo> open_with_apps;
     public GLib.AppInfo? default_app;
 
-    private unowned ClipboardManager clipboard;
+    public unowned ClipboardManager clipboard { get; private set; }
+    private Files.ContextMenu? context_menu = null;
     private unowned Gtk.RecentManager recent;
     private Gtk.Overlay overlay;
     private Gtk.Label no_files_label;
@@ -89,8 +89,6 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
     private bool is_closed = false;
     private bool frozen_model = false;
     private bool loading = true;
-    private int press_count = 0;
-    private bool pointer_activation = false;
 
     private GLib.List<Files.File> selected_files = null;
     private bool selected_files_invalid = true;
@@ -140,7 +138,7 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
         }
     }
 
-    protected unowned Files.ChooserOptions? chooser {
+    public unowned Files.ChooserOptions? chooser {
         get {
             return slot.ctab.chooser;
         }
@@ -201,7 +199,6 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
 
         var click = new Gtk.GestureClick () { button = 0, propagation_phase = Gtk.PropagationPhase.CAPTURE };
         click.pressed.connect (on_pressed);
-        click.released.connect (on_released);
         add_controller (click);
 
         var drop_motion = new Gtk.DropControllerMotion ();
@@ -211,7 +208,9 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
         var prefs = Files.Preferences.get_default ();
         prefs.notify["show-hidden-files"].connect (on_show_hidden_files_changed);
         prefs.notify["date-format"].connect (on_dateformat_changed);
-        app_settings.bind ("singleclick-select", this, "singleclick_select", SettingsBindFlags.GET);
+        /* "Double-click to Navigate" */
+        app_settings.bind ("singleclick-select", view, "single-click-open",
+                           SettingsBindFlags.GET | SettingsBindFlags.INVERT_BOOLEAN);
         app_settings.changed["show-remote-thumbnails"].connect (on_show_thumbnails_changed);
         app_settings.changed["show-local-thumbnails"].connect (on_show_thumbnails_changed);
         app_settings.changed["sort-directories-first"].connect (on_sort_directories_first_changed);
@@ -493,41 +492,13 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
     /** Activation **/
 
     private void on_pressed (Gtk.GestureClick gesture, int n_press, double x, double y) {
-        press_count = n_press;
-        pointer_activation = gesture.get_current_button () == Gdk.BUTTON_PRIMARY;
         if (!slot.is_active) {
             slot.active (false);
         }
     }
 
-    private void on_released (Gtk.GestureClick gesture, int n_press, double x, double y) {
-        /* With "Double-click to Navigate" a second click on a folder opens it */
-        if (singleclick_select && n_press == 2 && gesture.get_current_button () == Gdk.BUTTON_PRIMARY) {
-            unowned var files = get_selected_files ();
-            if (files != null && files.next == null && files.data.is_folder ()) {
-                activate_selected_items (Files.OpenFlag.DEFAULT, files);
-            }
-        }
-
-        Idle.add (clear_pointer_activation);
-    }
-
-    private bool clear_pointer_activation () {
-        pointer_activation = false;
-        return Source.REMOVE;
-    }
-
     private void on_activated (Marble.FileItem item, bool new_tab) {
         var file = (Files.File) item;
-        if (singleclick_select && pointer_activation && !new_tab && file.is_folder ()) {
-            if (press_count < 2) {
-                view.select_item (file);
-            }
-
-            return;
-        }
-
-        pointer_activation = false;
         update_selected_files_and_menu ();
         if (new_tab) {
             activate_file (file, Files.OpenFlag.NEW_TAB, true);
@@ -732,7 +703,12 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
         update_selected_files_and_menu ();
         Graphene.Point point = {};
         view.compute_point (this, { (float) x, (float) y }, out point);
-        Files.Stubs.show_view_context_menu (this, point.x, point.y);
+        if (context_menu != null) {
+            context_menu.close ();
+        }
+
+        context_menu = new Files.ContextMenu (this);
+        context_menu.popup (point.x, point.y);
     }
 
     /** Keyboard. The view handles moving, selecting and zooming; these are the file manager's own keys **/
@@ -911,7 +887,7 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
         ((GLib.SimpleAction) group.lookup_action (name)).set_enabled (enabled);
     }
 
-    private unowned GLib.List<Files.File> get_files_for_action () {
+    public unowned GLib.List<Files.File> get_files_for_action () {
         unowned var files = get_selected_files ();
         if (files != null) {
             return files;
@@ -1010,7 +986,11 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
         }
 
         if (files.next != null) {
-            Files.Stubs.show_bulk_renamer (this, files);
+            var dialog = new Files.RenamerDialog (files) {
+                transient_for = (Gtk.Window) get_root (),
+                modal = true
+            };
+            dialog.present ();
         } else {
             rename_file (files.data);
         }
@@ -1225,7 +1205,7 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
     }
 
     private void on_common_action_properties () {
-        Files.Stubs.show_file_properties (this, get_files_for_action ());
+        new Files.View.PropertiesWindow (get_files_for_action (), this, (Gtk.Window) get_root ());
     }
 
     private void on_common_action_copy_link () {
@@ -1906,6 +1886,10 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
 
     public virtual void close () {
         is_frozen = true; /* stop signal handlers running during destruction */
+        if (context_menu != null) {
+            context_menu.close ();
+            context_menu = null;
+        }
         cancel ();
         cancel_timeout (ref no_files_label_timeout_id);
         set_drop_file (null);

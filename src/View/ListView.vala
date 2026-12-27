@@ -10,11 +10,9 @@ public class Files.ListView : Files.AbstractDirectoryView {
 
     private Marble.FileList list;
     private Gtk.ColumnViewColumn[] columns;
-    private Gtk.ColumnViewSorter? view_sorter = null;
     private Gee.HashMap<Files.Directory, Files.File> subdirectories;
     private Gee.HashSet<Files.File> to_unload;
     private uint unload_id = 0;
-    private bool sorting = false;
 
     public override Gtk.SelectionModel? selection_model {
         get {
@@ -55,45 +53,26 @@ public class Files.ListView : Files.AbstractDirectoryView {
         list.expanded_changed.connect (on_expanded_changed);
         list.model.selection_changed.connect (on_view_selection_changed);
         model.subdirectory_unloaded.connect (on_subdirectory_unloaded);
-        watch_sorter (list);
+        list.sort_changed.connect (on_sort_changed);
         return list;
     }
 
-    /* The list says nothing about a click on a column's title; its column view's sorter does */
-    private void watch_sorter (Gtk.Widget widget) {
-        var column_view = widget as Gtk.ColumnView;
-        if (column_view != null) {
-            view_sorter = (Gtk.ColumnViewSorter) column_view.sorter;
-            columns[Files.ListModel.ColumnID.FILENAME] =
-                (Gtk.ColumnViewColumn) column_view.columns.get_item (0);
-            view_sorter.changed.connect (on_view_sorter_changed);
-            return;
-        }
-
-        for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
-            watch_sorter (child);
-        }
-    }
-
-    private void on_view_sorter_changed () {
-        if (sorting || view_sorter == null) {
-            return;
-        }
-
-        unowned var primary = view_sorter.get_primary_sort_column ();
+    /* A column left empty in the array is the name column, which Marble calls null */
+    private void on_sort_changed (Gtk.ColumnViewColumn? column, Gtk.SortType direction) {
+        var id = Files.ListModel.ColumnID.FILENAME;
         for (int i = 0; i < columns.length; i++) {
-            if (columns[i] != null && columns[i] == primary) {
-                model.set_sort_column ((Files.ListModel.ColumnID) i, view_sorter.get_primary_sort_order ());
+            if (column != null && columns[i] == column) {
+                id = (Files.ListModel.ColumnID) i;
             }
         }
+
+        model.set_sort_column (id, direction);
     }
 
     protected override void apply_sort (Files.ListModel.ColumnID column, Gtk.SortType order) {
         base.apply_sort (column, order);
-        if (column >= 0 && column < columns.length && columns[column] != null) {
-            sorting = true;
+        if (column >= 0 && column < columns.length) {
             list.sort_by (columns[column], order);
-            sorting = false;
         }
     }
 

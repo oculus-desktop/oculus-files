@@ -253,7 +253,7 @@ public class Files.View.DetailsColumn : Gtk.Box {
     private void on_more_info_clicked () {
         var list = new GLib.List<Files.File> ();
         list.append (file);
-        Files.Stubs.show_file_properties (view, list);
+        new Files.View.PropertiesWindow (list, view, (Gtk.Window) view.get_root ());
     }
 
     public static uint64 file_real_size (Files.File gof) {

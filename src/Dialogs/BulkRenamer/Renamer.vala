@@ -34,14 +34,13 @@ public class Files.Renamer : Object {
         modifier_chain = new Gee.ArrayList<RenamerModifier> ();
 
         listbox = new Gtk.ListBox () {
-            can_focus = false,
+            focusable = false,
             selection_mode = Gtk.SelectionMode.NONE,
             hexpand = true,
             vexpand = true
         };
         listbox.set_sort_func (sort_func);
         listbox.invalidate_sort ();
-        listbox.show_all ();
 
         notify["sortby"].connect (listbox.invalidate_sort);
     }
@@ -61,7 +60,7 @@ public class Files.Renamer : Object {
             if (dir == directory) {
                 f.ensure_query_info ();
                 var row = new RenamerListRow (f);
-                listbox.add (row);
+                listbox.append (row);
                 n_rows++;
                 row.new_name = Path.get_basename (path);
             }

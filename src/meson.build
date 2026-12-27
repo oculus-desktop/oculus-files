@@ -5,16 +5,26 @@ pantheon_files_deps = [
     pantheon_files_core_dep,
     project_config_dep,
     portal_dep,
-    portal_gtk4_dep
+    portal_gtk4_dep,
+    dependency('gtk4-wayland'),
+    dependency('gtk4-x11'),
+    dependency('x11')
 ]
 
 # Everything but main(), which the tests build again.
-# The dialogs, the menus and the file chooser are GTK 3 code still: see Stubs.vala
 files_app_sources = files(
     'Application.vala',
     'DeepCount.vala',
     'ProgressUIHandler.vala',
-    'Stubs.vala',
+
+    'Dialogs/AbstractPropertiesDialog.vala',
+    'Dialogs/ChooseAppDialog.vala',
+    'Dialogs/PropertiesWindow.vala',
+    'Dialogs/VolumePropertiesWindow.vala',
+    'Dialogs/BulkRenamer/Renamer.vala',
+    'Dialogs/BulkRenamer/RenamerDialog.vala',
+    'Dialogs/BulkRenamer/RenamerListRow.vala',
+    'Dialogs/BulkRenamer/RenamerModifier.vala',
 
     'Utils/DefaultTerminal.vala',
     'Utils/MimeActions.vala',
@@ -22,6 +32,9 @@ files_app_sources = files(
     'Utils/AppUtils.vala',
 
     'View/AbstractDirectoryView.vala',
+    'View/Menus/BreadcrumbMenu.vala',
+    'View/Menus/ContextMenu.vala',
+    'View/Menus/MenuBuilder.vala',
     'View/ChooserOptions.vala',
     'View/ColumnView.vala',
     'View/DetailsColumn.vala',
@@ -34,7 +47,9 @@ files_app_sources = files(
     'View/ViewHost.vala',
     'View/Window.vala',
 
+    'View/Widgets/AppMenu.vala',
     'View/Widgets/LocationBar.vala',
+    'View/Widgets/PermissionButton.vala',
     'View/Widgets/OverlayBar.vala',
     'View/Widgets/ProgressInfoWidget.vala',
     'View/Widgets/SearchResults.vala',

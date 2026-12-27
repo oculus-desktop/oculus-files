@@ -29,10 +29,14 @@ public class Sidebar.SidebarWindow : Gtk.Box, Files.SidebarInterface {
             vexpand = true,
             places_style = true,
             drag_and_drop = true,
+            /* Leaving a name being typed cancels it, and showing where one is does not open its section */
+            commit_on_focus_leave = false,
+            expand_on_select = false,
             /* A menu can be used on one place while another stays open */
             select_on_secondary_click = false,
             activate_on_single_click = true
         };
+        source_list.files_hover.connect (on_files_hover);
         source_list.files_dropped.connect (on_files_dropped);
         source_list.files_inserted.connect (on_files_inserted);
         append (source_list);
@@ -146,6 +150,40 @@ public class Sidebar.SidebarWindow : Gtk.Box, Files.SidebarInterface {
         renaming = null;
     }
 
+    /* What dropping files here would do; 0 refuses */
+    private Gdk.DragAction on_files_hover (Marble.SourceList.Item item, int index, File[] files,
+                                           Gdk.DragAction offered, double x, double y, Gdk.ModifierType state) {
+        if (index >= 0) {
+            if (item != bookmarks) {
+                return 0;
+            }
+
+            if (files.length <= 1) {
+                /* A bookmark is effectively a link, and one place is bookmarked only once */
+                if (files.length == 1 && bookmarks.find_uri (files[0].get_uri ()) != null) {
+                    return 0;
+                }
+
+                return Gdk.DragAction.LINK in offered ? Gdk.DragAction.LINK : Gdk.DragAction.COPY;
+            }
+
+            /* Several files go onto the place above */
+            if (index == 0) {
+                return 0;
+            }
+
+            item = bookmarks.items ()[index - 1];
+        }
+
+        var place = item as BookmarkItem;
+        if (place == null) {
+            return 0;
+        }
+
+        Gdk.DragAction valid;
+        return place.drop_action (files, offered, state, out valid);
+    }
+
     private void on_files_dropped (Marble.SourceList.Item item, File[] files, Gdk.DragAction actions,
                                    double x, double y, Gdk.ModifierType state) {
         var place = item as BookmarkItem;
@@ -199,16 +237,14 @@ public class Sidebar.SidebarWindow : Gtk.Box, Files.SidebarInterface {
         return Source.REMOVE;
     }
 
-    /* Selects the place showing the current uri, without opening a collapsed category to do so */
+    /* Selects the place showing the current uri */
     public void select_current () {
         BookmarkItem? found = null;
         if (selected_uri != "") {
             foreach (var category in new Category[] { bookmarks, devices, network }) {
-                if (category.expanded) {
-                    found = category.find_uri (selected_uri);
-                    if (found != null) {
-                        break;
-                    }
+                found = category.find_uri (selected_uri);
+                if (found != null) {
+                    break;
                 }
             }
         }

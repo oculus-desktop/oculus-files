@@ -26,9 +26,9 @@ public class Files.AppMenu : Gtk.Popover {
     construct {
         var app_instance = (Gtk.Application)(GLib.Application.get_default ());
 
-        zoom_out_button = new Gtk.Button.from_icon_name ("zoom-out-symbolic", Gtk.IconSize.MENU) {
+        zoom_out_button = new Gtk.Button.from_icon_name ("zoom-out-symbolic") {
             action_name = "win.zoom",
-            action_target = "ZOOM_OUT"
+            action_target = new Variant.string ("ZOOM_OUT")
         };
         zoom_out_button.tooltip_markup = Granite.markup_accel_tooltip (
             app_instance.get_accels_for_action ("win.zoom::ZOOM_OUT"),
@@ -37,16 +37,16 @@ public class Files.AppMenu : Gtk.Popover {
 
         zoom_default_button = new Gtk.Button.with_label ("100%") {
             action_name = "win.zoom",
-            action_target = "ZOOM_NORMAL"
+            action_target = new Variant.string ("ZOOM_NORMAL")
         };
         zoom_default_button.tooltip_markup = Granite.markup_accel_tooltip (
             app_instance.get_accels_for_action ("win.zoom::ZOOM_NORMAL"),
             _("Zoom 1:1")
         );
 
-        zoom_in_button = new Gtk.Button.from_icon_name ("zoom-in-symbolic", Gtk.IconSize.MENU) {
+        zoom_in_button = new Gtk.Button.from_icon_name ("zoom-in-symbolic") {
             action_name = "win.zoom",
-            action_target = "ZOOM_IN"
+            action_target = new Variant.string ("ZOOM_IN")
         };
         zoom_in_button.tooltip_markup = Granite.markup_accel_tooltip (
             app_instance.get_accels_for_action ("win.zoom::ZOOM_IN"),
@@ -61,10 +61,10 @@ public class Files.AppMenu : Gtk.Popover {
             margin_bottom = 6,
             margin_start = 12
         };
-        icon_size_box.get_style_context ().add_class (Gtk.STYLE_CLASS_LINKED);
-        icon_size_box.add (zoom_out_button);
-        icon_size_box.add (zoom_default_button);
-        icon_size_box.add (zoom_in_button);
+        icon_size_box.add_css_class ("linked");
+        icon_size_box.append (zoom_out_button);
+        icon_size_box.append (zoom_default_button);
+        icon_size_box.append (zoom_in_button);
 
         var undo_redo_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) {
             homogeneous = true,
@@ -72,18 +72,18 @@ public class Files.AppMenu : Gtk.Popover {
             margin_bottom = 12,
             margin_start = 12
         };
-        undo_redo_box.get_style_context ().add_class (Gtk.STYLE_CLASS_LINKED);
+        undo_redo_box.add_css_class ("linked");
 
-        undo_button = new Gtk.Button.from_icon_name ("edit-undo-symbolic", Gtk.IconSize.MENU) {
+        undo_button = new Gtk.Button.from_icon_name ("edit-undo-symbolic") {
             action_name = "win.undo"
         };
 
-        redo_button = new Gtk.Button.from_icon_name ("edit-redo-symbolic", Gtk.IconSize.MENU) {
+        redo_button = new Gtk.Button.from_icon_name ("edit-redo-symbolic") {
             action_name = "win.redo"
         };
 
-        undo_redo_box.add (undo_button);
-        undo_redo_box.add (redo_button);
+        undo_redo_box.append (undo_button);
+        undo_redo_box.append (redo_button);
 
         undo_accels = app_instance.get_accels_for_action ("win.undo");
         redo_accels = app_instance.get_accels_for_action ("win.redo");
@@ -104,65 +104,66 @@ public class Files.AppMenu : Gtk.Popover {
         var show_header = new Granite.HeaderLabel (_("Show in View"));
 
         var show_hidden_button = new Gtk.CheckButton () {
-            action_name = "win.show-hiddenfiles"
+            action_name = "win.show-hiddenfiles",
+            child = new Granite.AccelLabel (_("Hidden Files"), "<Ctrl>h")
         };
-        show_hidden_button.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
-        show_hidden_button.add (new Granite.AccelLabel (
-            _("Hidden Files"),
-            "<Ctrl>h"
-        ));
 
         var show_local_thumbnails = new Gtk.CheckButton.with_label (_("Local Thumbnails")) {
             action_name = "win.show-local-thumbnails"
         };
-        show_local_thumbnails.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
 
         var show_remote_thumbnails = new Gtk.CheckButton.with_label (_("Remote Thumbnails")) {
             action_name = "win.show-remote-thumbnails"
         };
-        show_remote_thumbnails.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
 
         var show_file_preview = new Gtk.CheckButton.with_label (_("File Preview (Column View)")) {
             action_name = "win.show-file-preview"
         };
-        show_file_preview.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
 
         ///TRANSLATORS The format of the date (possibly with time) shown in the Modified column of the file view
         var datetimeformat_header = new Granite.HeaderLabel (_("Date & Time Format"));
 
-        var iso_button = new Gtk.RadioButton.with_label (null, DateFormatMode.ISO.to_string ());
-        iso_button.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
-        var locale_button = new Gtk.RadioButton.with_label_from_widget (iso_button, DateFormatMode.LOCALE.to_string ());
-        locale_button.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
-        var informal_button = new Gtk.RadioButton.with_label_from_widget (iso_button, DateFormatMode.INFORMAL.to_string ());
-        informal_button.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
-        var compact_button = new Gtk.RadioButton.with_label_from_widget (iso_button, DateFormatMode.COMPACT.to_string ());
-        compact_button.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
+        var iso_button = new Gtk.CheckButton.with_label (DateFormatMode.ISO.to_string ());
+        var locale_button = new Gtk.CheckButton.with_label (DateFormatMode.LOCALE.to_string ()) {
+            group = iso_button
+        };
+        var informal_button = new Gtk.CheckButton.with_label (DateFormatMode.INFORMAL.to_string ()) {
+            group = iso_button
+        };
+        var compact_button = new Gtk.CheckButton.with_label (DateFormatMode.COMPACT.to_string ()) {
+            group = iso_button
+        };
 
         var menu_box = new Gtk.Box (VERTICAL, 0) {
             margin_bottom = 6
         };
-        menu_box.add (icon_size_box);
-        menu_box.add (undo_redo_box);
-        menu_box.add (new Gtk.Separator (HORIZONTAL) { margin_bottom = 3 });
-        menu_box.add (double_click_button);
-        menu_box.add (folders_before_files);
-        menu_box.add (restore_tabs);
-        menu_box.add (new Gtk.Separator (HORIZONTAL) { margin_top = 3, margin_bottom = 3 });
-        menu_box.add (show_header);
-        menu_box.add (show_hidden_button);
-        menu_box.add (show_local_thumbnails);
-        menu_box.add (show_remote_thumbnails);
-        menu_box.add (show_file_preview);
-        menu_box.add (new Gtk.Separator (HORIZONTAL) { margin_top = 3, margin_bottom = 3 });
-        menu_box.add (datetimeformat_header);
-        menu_box.add (iso_button);
-        menu_box.add (locale_button);
-        menu_box.add (informal_button);
-        menu_box.add (compact_button);
+        menu_box.append (icon_size_box);
+        menu_box.append (undo_redo_box);
+        menu_box.append (new Gtk.Separator (HORIZONTAL) { margin_bottom = 3 });
+        menu_box.append (double_click_button);
+        menu_box.append (folders_before_files);
+        menu_box.append (restore_tabs);
+        menu_box.append (new Gtk.Separator (HORIZONTAL) { margin_top = 3, margin_bottom = 3 });
+        menu_box.append (show_header);
+        show_header.add_css_class ("menu-header");
+        foreach (unowned var check in new Gtk.CheckButton[] {
+            show_hidden_button, show_local_thumbnails, show_remote_thumbnails, show_file_preview
+        }) {
+            check.add_css_class ("menuitem");
+            menu_box.append (check);
+        }
 
-        menu_box.show_all ();
+        menu_box.append (new Gtk.Separator (HORIZONTAL) { margin_top = 3, margin_bottom = 3 });
+        datetimeformat_header.add_css_class ("menu-header");
+        menu_box.append (datetimeformat_header);
+        foreach (unowned var radio in new Gtk.CheckButton[] {
+            iso_button, locale_button, informal_button, compact_button
+        }) {
+            radio.add_css_class ("menuitem");
+            menu_box.append (radio);
+        }
 
+        add_css_class ("app-menu");
         child = menu_box;
 
         undo_manager = UndoManager.instance ();

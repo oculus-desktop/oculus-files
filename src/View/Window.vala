@@ -212,7 +212,7 @@ public class Files.View.Window : Gtk.ApplicationWindow, Files.View.ViewHost {
 
         var menu_button = new Gtk.MenuButton () {
             child = new Gtk.Image.from_icon_name ("open-menu") { pixel_size = 24 },
-            popover = Files.Stubs.create_app_menu (),
+            popover = new Files.AppMenu (),
             tooltip_text = _("Menu")
         };
         menu_button.has_frame = false;

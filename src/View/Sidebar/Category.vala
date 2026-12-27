@@ -124,6 +124,7 @@ public class Sidebar.BookmarkCategory : Sidebar.Category {
     private void add_builtin (BookmarkItem item, int rank, string accel, string description) {
         item.rank = rank;
         item.pinned = true;
+        item.draggable = false;
         item.permanent = true;
         item.editable = false;
         item.tooltip = Granite.markup_accel_tooltip ({ accel }, description);

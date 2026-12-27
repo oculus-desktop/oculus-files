@@ -293,7 +293,8 @@ public class Files.MimeActions {
     }
 
     public static async AppInfo? choose_app_for_glib_file (GLib.File file_to_open, Gtk.Widget parent) {
-        return yield Files.Stubs.choose_app (parent, file_to_open);
+        var chooser = new PF.ChooseAppDialog (parent.get_root () as Gtk.Window, file_to_open);
+        return yield chooser.get_app_info ();
     }
 
      private static void launch_glib_file_with_app (GLib.File file_to_open, Gtk.Widget parent, AppInfo app) {

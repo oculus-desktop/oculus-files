@@ -72,6 +72,7 @@ public class Files.ColumnView : Files.AbstractDirectoryView {
         columns = create_columns (model, name_sorter);
         columns.empty_text = slot.get_empty_message ();
         columns.folder_opened.connect (on_folder_opened);
+        columns.selection_changed.connect (on_column_selection_changed);
         model.subdirectory_unloaded.connect (on_subdirectory_unloaded);
         watch_columns ();
         Files.Preferences.get_default ().notify["show-file-preview"].connect (update_preview);
@@ -135,12 +136,11 @@ public class Files.ColumnView : Files.AbstractDirectoryView {
         return all.last ();
     }
 
-    /* The columns do not say when their selections change */
+    /* A column's rows changing wants thumbnails */
     private void watch_columns () {
         var all = column_widgets ();
         foreach (var column in all) {
             if (!(column in watched)) {
-                column.model.selection_changed.connect (on_view_selection_changed);
                 column.model.items_changed.connect (on_column_items_changed);
                 watched.add (column);
             }
@@ -155,12 +155,15 @@ public class Files.ColumnView : Files.AbstractDirectoryView {
 
         foreach (var column in gone) {
             if (column.model != null) {
-                column.model.selection_changed.disconnect (on_view_selection_changed);
                 column.model.items_changed.disconnect (on_column_items_changed);
             }
 
             watched.remove (column);
         }
+    }
+
+    private void on_column_selection_changed (Marble.FileItem? folder) {
+        on_view_selection_changed ();
     }
 
     private void on_column_items_changed () {
@@ -281,34 +284,13 @@ public class Files.ColumnView : Files.AbstractDirectoryView {
         base.on_resorted ();
     }
 
-    /* Opens the column of a folder, shown in the column at index */
-    private bool open_in_column (int index, Files.File file) {
-        var all = column_widgets ();
-        if (index >= all.size) {
-            return false;
-        }
-
-        var column = all[index];
-        for (uint i = 0; i < column.model.get_n_items (); i++) {
-            if (column.model.get_item (i) == file) {
-                column.select_item (file);
-                /* Marble has no call for this yet: what a click on the folder does */
-                Signal.emit_by_name (column, "open-requested", file);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private void open_next_wanted () {
         if (wanted.is_empty) {
             return;
         }
 
-        var index = column_widgets ().size - 1;
         var file = wanted[0];
-        if (open_in_column (index, file)) {
+        if (columns.open_folder (file)) {
             wanted.remove_at (0);
         }
     }
@@ -336,8 +318,8 @@ public class Files.ColumnView : Files.AbstractDirectoryView {
 
         if (common < open_folders.size) {
             /* Close what is beyond the common part */
-            var all = column_widgets ();
-            Signal.emit_by_name (all[common + 1], "left");
+            column_widgets ()[common + 1].focus_view ();
+            columns.go_to_parent ();
         }
 
         for (int i = common; i < chain.size; i++) {
@@ -353,12 +335,7 @@ public class Files.ColumnView : Files.AbstractDirectoryView {
     }
 
     protected override bool on_backspace () {
-        var all = column_widgets ();
-        if (all.size > 1) {
-            var column = active_column ();
-            var index = all.index_of (column);
-            Signal.emit_by_name (all[int.max (index, 1)], "left");
-        } else {
+        if (!columns.go_to_parent ()) {
             slot.ctab.go_up ();
         }
 

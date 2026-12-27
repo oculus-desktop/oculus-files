@@ -222,15 +222,12 @@ public class Sidebar.BookmarkItem : Marble.SourceList.Item {
         }
     }
 
-    public async void drop_files (File[] files, Gdk.DragAction offered, Gdk.ModifierType state, double x, double y) {
-        if (parent == null || target_file == null || files.length == 0) {
-            return;
-        }
-
-        var sidebar = category.sidebar;
-        var list = new GLib.List<GLib.File> ();
-        foreach (unowned var file in files) {
-            list.append (file);
+    /* What dropping these files on this place would do, with the keys held. valid is all it could do */
+    public Gdk.DragAction drop_action (File[] files, Gdk.DragAction offered, Gdk.ModifierType state,
+                                       out Gdk.DragAction valid) {
+        valid = 0;
+        if (parent == null || target_file == null) {
+            return 0;
         }
 
         Gdk.DragAction held = 0;
@@ -246,22 +243,47 @@ public class Sidebar.BookmarkItem : Marble.SourceList.Item {
             held = Gdk.DragAction.ASK;
         }
 
+        /* The files are not known until the drag source has sent them */
+        if (files.length == 0) {
+            return held != 0 && held in offered ? held : Gdk.DragAction.COPY;
+        }
+
         Gdk.DragAction action;
-        var valid = Files.DndHandler.file_accepts_drop (
-            target_file, list, held != 0 ? held : Gdk.DragAction.COPY, offered, out action
+        valid = Files.DndHandler.file_accepts_drop (
+            target_file, as_list (files), held != 0 ? held : Gdk.DragAction.COPY, offered, out action
         );
         /* What the user holds a key for is not turned into something else */
         if ((valid & held) != 0) {
             action = held;
         }
 
+        return action;
+    }
+
+    private static GLib.List<GLib.File> as_list (File[] files) {
+        var list = new GLib.List<GLib.File> ();
+        foreach (unowned var file in files) {
+            list.append (file);
+        }
+
+        return list;
+    }
+
+    public async void drop_files (File[] files, Gdk.DragAction offered, Gdk.ModifierType state, double x, double y) {
+        if (files.length == 0) {
+            return;
+        }
+
+        Gdk.DragAction valid;
+        var action = drop_action (files, offered, state, out valid);
         if (action == 0) {
             return;
         }
 
+        var sidebar = category.sidebar;
         var handler = new Files.DndHandler ();
         yield handler.handle_file_drag_actions (
-            sidebar, target_file, list, action == Gdk.DragAction.ASK ? valid : action, action, x, y
+            sidebar, target_file, as_list (files), action == Gdk.DragAction.ASK ? valid : action, action, x, y
         );
     }
 }

@@ -62,7 +62,7 @@ protected abstract class Files.View.AbstractPropertiesDialog : Granite.Dialog {
         };
         layout.attach (stack, 0, 2, 2);
 
-        get_content_area ().add (layout);
+        get_content_area ().append (layout);
 
         add_button (_("Close"), Gtk.ResponseType.CLOSE);
         response.connect ((source, type) => {
@@ -75,7 +75,7 @@ protected abstract class Files.View.AbstractPropertiesDialog : Granite.Dialog {
     }
 
     protected void create_header_title () {
-        header_title.get_style_context ().add_class (Granite.STYLE_CLASS_H2_LABEL);
+        header_title.add_css_class ("h2");
         header_title.hexpand = true;
         header_title.margin_top = 6;
         header_title.valign = CENTER;
@@ -89,6 +89,7 @@ protected abstract class Files.View.AbstractPropertiesDialog : Granite.Dialog {
     }
 
     protected void overlay_emblems (Gtk.Image file_icon, List<string>? emblems_list) {
+        file_icon.pixel_size = 48;
         var file_overlay = new Gtk.Overlay () {
             child = file_icon
         };
@@ -102,8 +103,7 @@ protected abstract class Files.View.AbstractPropertiesDialog : Granite.Dialog {
             };
 
             foreach (string emblem_name in emblems_list) {
-                var emblem = new Gtk.Image.from_icon_name (emblem_name, Gtk.IconSize.BUTTON);
-                emblem_box.add (emblem);
+                emblem_box.append (new Gtk.Image.from_icon_name (emblem_name));
 
                 pos++;
                 if (pos > 3) { /* Only room for 3 emblems */
@@ -137,7 +137,7 @@ protected abstract class Files.View.AbstractPropertiesDialog : Granite.Dialog {
             storage_levelbar.add_offset_value (Gtk.LEVEL_BAR_OFFSET_LOW, 0.6 * fs_capacity);
             storage_levelbar.add_offset_value (Gtk.LEVEL_BAR_OFFSET_HIGH, 0.9 * fs_capacity);
             storage_levelbar.add_offset_value (Gtk.LEVEL_BAR_OFFSET_FULL, fs_capacity);
-            storage_levelbar.get_style_context ().add_class ("inverted");
+            storage_levelbar.add_css_class ("inverted");
 
             var storage_label = new Gtk.Label (
                 _("%s free out of %s").printf (format_size (fs_capacity - fs_used + fs_reserved), format_size (fs_capacity))

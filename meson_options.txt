@@ -1,2 +1,2 @@
 option('systemduserunitdir', type: 'string', value: '', description: 'custom directory for systemd user units, or \'no\' to disable')
-option('app', type: 'boolean', value: false, description: 'build the application, file chooser and plugins (not yet ported to GTK 4)')
+option('app', type: 'boolean', value: true, description: 'build the application, file chooser and plugins (off: only libcore)')

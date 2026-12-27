@@ -61,7 +61,7 @@ public class Files.PluginMenu : GLib.Object {
 
     /* A popover of this menu alone, ready to be given a parent */
     public Gtk.PopoverMenu create_popover (GLib.MenuModel? model = null) {
-        var popover = new Gtk.PopoverMenu.from_model (model ?? menu);
+        var popover = new Gtk.PopoverMenu.from_model_full (model ?? menu, Gtk.PopoverMenuFlags.NESTED);
         popover.insert_action_group (PREFIX, actions);
         foreach (var custom in custom_widgets) {
             popover.add_child (custom.widget, custom.id);

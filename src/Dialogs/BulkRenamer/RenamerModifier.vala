@@ -20,7 +20,7 @@
 */
 
 public class Files.RenamerModifier : Object {
-    protected class EditWidget : Gtk.Bin {
+    protected class EditWidget : Gtk.Box {
         public RenamerModifier modifier { get; construct; }
 
         public EditWidget (RenamerModifier modifier) {
@@ -34,7 +34,10 @@ public class Files.RenamerModifier : Object {
                 column_homogeneous = true,
                 column_spacing = 6,
                 row_spacing = 6,
-                margin = 12
+                margin_top = 12,
+                margin_bottom = 12,
+                margin_start = 12,
+                margin_end = 12
             };
             Gtk.Widget controls;
             var flags = BindingFlags.DEFAULT;
@@ -85,43 +88,34 @@ public class Files.RenamerModifier : Object {
 
                     break;
                 case RenameMode.DATETIME:
-                    var date_source_combo = new Gtk.ComboBoxText () {
+                    var date_source_combo = new Gtk.DropDown.from_strings ({
+                        RenameDateSource.CREATED.to_string (),
+                        RenameDateSource.MODIFIED.to_string (),
+                        RenameDateSource.NOW.to_string ()
+                    }) {
                         valign = Gtk.Align.CENTER
                     };
-                    date_source_combo.insert (RenameDateSource.CREATED, "DEFAULT",
-                                              RenameDateSource.CREATED.to_string ());
-                    date_source_combo.insert (RenameDateSource.MODIFIED, "MODIFICATION_DATE",
-                                              RenameDateSource.MODIFIED.to_string ());
-                    date_source_combo.insert (RenameDateSource.NOW, "CURRENT_DATE",
-                                              RenameDateSource.NOW.to_string ());
 
-                    var date_format_combo = new Gtk.ComboBoxText () {
+                    /* In the order of RenameDateFormat */
+                    var date_format_combo = new Gtk.DropDown.from_strings ({
+                        RenameDateFormat.DEFAULT.to_string (),
+                        RenameDateFormat.DEFAULT_DATETIME.to_string (),
+                        RenameDateFormat.LOCALE.to_string (),
+                        RenameDateFormat.ISO_DATE.to_string (),
+                        RenameDateFormat.ISO_DATETIME.to_string ()
+                    }) {
                         valign = Gtk.Align.CENTER
                     };
-                    date_format_combo.insert (RenameDateFormat.DEFAULT, "DEFAULT",
-                                              RenameDateFormat.DEFAULT.to_string ());
-
-                    date_format_combo.insert (RenameDateFormat.DEFAULT_DATETIME, "DEFAULT_DATETIME",
-                                              RenameDateFormat.DEFAULT_DATETIME.to_string ());
-
-                    date_format_combo.insert (RenameDateFormat.LOCALE, "LOCALE",
-                                              RenameDateFormat.LOCALE.to_string ());
-
-                    date_format_combo.insert (RenameDateFormat.ISO_DATE, "ISO_DATE",
-                                              RenameDateFormat.ISO_DATE.to_string ());
-
-                    date_format_combo.insert (RenameDateFormat.ISO_DATETIME, "ISO_DATETIME",
-                                              RenameDateFormat.ISO_DATETIME.to_string ());
 
                     var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
-                    box.add (date_source_combo);
-                    box.add (date_format_combo);
+                    box.append (date_source_combo);
+                    box.append (date_format_combo);
                     controls = box;
 
-                    date_source_combo.active = modifier.source;
-                    date_format_combo.active = modifier.format;
-                    date_source_combo.bind_property ("active", modifier, "source", flags);
-                    date_format_combo.bind_property ("active", modifier, "format", flags);
+                    date_source_combo.selected = modifier.source;
+                    date_format_combo.selected = modifier.format;
+                    date_source_combo.bind_property ("selected", modifier, "source", flags, uint_to_int);
+                    date_format_combo.bind_property ("selected", modifier, "format", flags, uint_to_int);
 
                     break;
                 case RenameMode.TEXT:
@@ -156,9 +150,13 @@ public class Files.RenamerModifier : Object {
             grid.attach (separator_label, 0, 0);
             grid.attach (separator_entry, 1, 0);
             grid.attach (controls, 0, 1, 2, 1);
-            add (grid);
-            show_all ();
+            append (grid);
         }
+    }
+
+    private static bool uint_to_int (Binding binding, Value from, ref Value to) {
+        to.set_int ((int) from.get_uint ());
+        return true;
     }
 
     /* -------------------------------end of Edit Widget class----------------------------*/

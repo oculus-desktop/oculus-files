@@ -22,6 +22,9 @@
 
 public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
     private Gtk.Entry perm_code;
+    private Gtk.DropDown? owner_dropdown = null;
+    private Gtk.DropDown? group_dropdown = null;
+    private Gtk.DropDown? open_with_dropdown = null;
     private bool perm_code_should_update = true;
     private Gtk.Label l_perm;
 
@@ -29,9 +32,9 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
     private PermissionButton perm_button_group;
     private PermissionButton perm_button_other;
 
-    private Gtk.ListStore store_users;
-    private Gtk.ListStore store_groups;
-    private Gtk.ListStore store_apps;
+    private Gtk.StringList store_users;
+    private Gtk.StringList store_groups;
+    private GLib.ListStore store_apps;
 
     private GLib.List<Files.File> files;
     private bool only_one;
@@ -39,25 +42,8 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
 
     public Files.AbstractDirectoryView view {get; private set;}
     public Gtk.Entry entry {get; private set;}
-    private string original_name {
-        get {
-            return view.original_name;
-        }
-
-        set {
-            view.original_name = value;
-        }
-    }
-
-    private string proposed_name {
-        get {
-            return view.proposed_name;
-        }
-
-        set {
-            view.proposed_name = value;
-        }
-    }
+    private string original_name = "";
+    private string proposed_name = "";
 
     private Mutex mutex;
     private GLib.List<DeepCount>? deep_count_directories = null;
@@ -84,10 +70,17 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
     private int group_perm_code = 0;
     private int everyone_perm_code = 0;
 
-    private enum AppsColumn {
-        APP_INFO,
-        LABEL,
-        ICON
+    /* A row of the "Open with" drop-down; without an app it asks for another */
+    private class AppChoice : GLib.Object {
+        public GLib.AppInfo? app;
+        public string label;
+        public GLib.Icon? icon;
+
+        public AppChoice (GLib.AppInfo? app, string label, GLib.Icon? icon) {
+            this.app = app;
+            this.label = label;
+            this.icon = icon;
+        }
     }
 
     private Posix.mode_t[,] vfs_perms = {
@@ -128,11 +121,7 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         view = _view;
 
         /* Connect signal before creating any DeepCount directories */
-        this.destroy.connect (() => {
-            foreach (var dir in deep_count_directories) {
-                dir.cancel ();
-            }
-        });
+        ((Gtk.Widget) this).destroy.connect (cancel_deep_counts);
 
         /* The properties window may outlive the passed-in file object
            lifetimes. The objects must be referenced as a precaution.
@@ -184,11 +173,9 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         update_selection_size (); /* Start counting first to get number of selected files and folders */
 
         /* create some widgets first (may be hidden by update_selection_size ()) */
-        var file_pix = goffile.get_icon_pixbuf (48, get_scale_factor (), Files.File.IconFlags.NONE);
+        var file_pix = goffile.get_icon_paintable (48, get_scale_factor (), Files.File.IconFlags.NONE);
         if (file_pix != null) {
-            var file_icon = new Gtk.Image.from_gicon (file_pix, Gtk.IconSize.DIALOG) {
-                pixel_size = 48
-            };
+            var file_icon = new Gtk.Image.from_paintable (file_pix);
             overlay_emblems (file_icon, goffile.emblems_list);
         }
 
@@ -202,14 +189,11 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
             original_name = goffile.info.get_name ();
             reset_entry_text ();
 
-            entry.activate.connect (() => {
-                rename_file (goffile, entry.get_text ());
-            });
+            entry.activate.connect (rename_to_entry);
 
-            entry.focus_out_event.connect (() => {
-                rename_file (goffile, entry.get_text ());
-                return false;
-            });
+            var focus = new Gtk.EventControllerFocus ();
+            focus.leave.connect (rename_to_entry);
+            entry.add_controller (focus);
 
             header_title = entry;
         }
@@ -220,22 +204,27 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         stack.add_titled (construct_perm_panel (), PanelType.PERMISSIONS.to_string (), _("Permissions"));
 
         var stack_switcher = new Gtk.StackSwitcher () {
-            homogeneous = true,
             margin_top = 12,
             stack = stack
         };
+        ((Gtk.BoxLayout) stack_switcher.layout_manager).homogeneous = true;
 
         layout.attach (stack_switcher, 0, 1, 2);
-        layout.show_all ();
 
         present ();
+    }
+
+    private void cancel_deep_counts () {
+        foreach (var dir in deep_count_directories) {
+            dir.cancel ();
+        }
     }
 
     private void update_size_value () {
         size_value.label = format_size (total_size);
 
         if (uncounted_folders == 0) {
-            spinner.hide ();
+            spinner.visible = false;
         }
 
         if (only_one && ftype != null) {
@@ -268,7 +257,7 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         }
 
         if (size_warning > 0) {
-            var size_warning_image = new Gtk.Image.from_icon_name ("help-info-symbolic", MENU) {
+            var size_warning_image = new Gtk.Image.from_icon_name ("help-info-symbolic") {
                 halign = START,
                 hexpand = true
             };
@@ -283,8 +272,6 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
                                                 ;
             info_grid.attach_next_to (size_warning_image, size_value, RIGHT);
         }
-
-        info_grid.show_all ();
     }
 
     private void update_selection_size () {
@@ -341,7 +328,7 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
             spinner.start ();
             uncounted_folders_changed.connect (() => {
                 if (uncounted_folders == 0) {
-                    spinner.hide ();
+                    spinner.visible = false;
                     spinner.stop ();
                     update_size_value ();
                 }
@@ -349,6 +336,10 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         } else {
             update_size_value ();
         }
+    }
+
+    private void rename_to_entry () {
+        rename_file (goffile, entry.get_text ());
     }
 
     private void rename_file (Files.File file, string _new_name) {
@@ -359,19 +350,9 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         var new_name = _new_name.strip (); // Disallow leading and trailing space
 
         if (new_name != "") { // Do not want a filename consisting of spaces only (even if legal)
-            if (new_name != original_name) {
+            if (new_name != original_name && new_name != proposed_name) {
                 proposed_name = new_name;
-                view.set_file_display_name.begin (file.location, new_name, null, (obj, res) => {
-                    GLib.File? new_location = null;
-                    try {
-                        new_location = view.set_file_display_name.end (res);
-                        reset_entry_text (new_location.get_basename ());
-                        goffile = Files.File.@get (new_location);
-                        files.first ().data = goffile;
-                    } catch (Error e) { // Warning dialog already shown
-                        reset_entry_text (old_name);
-                    }
-                });
+                rename.begin (file.location, new_name, old_name);
             }
         } else {
             warning ("Blank name not allowed");
@@ -379,6 +360,24 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         }
 
         reset_entry_text (new_name);
+    }
+
+    private async void rename (GLib.File location, string new_name, string old_name) {
+        try {
+            var new_location = yield FileUtils.set_file_display_name (location, new_name, null);
+            if (new_location != null) {
+                reset_entry_text (new_location.get_basename ());
+                goffile = Files.File.@get (new_location);
+                files.first ().data = goffile;
+                var renamed = new GLib.List<GLib.File> ();
+                renamed.append (new_location);
+                view.select_glib_files_when_thawed (renamed, new_location);
+            }
+        } catch (Error e) { // Warning dialog already shown
+            reset_entry_text (old_name);
+        }
+
+        proposed_name = "";
     }
 
     public void reset_entry_text (string? new_name = null) {
@@ -650,44 +649,29 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
 
         /* Open with */
         if (view.get_default_app () != null && !goffile.is_directory) {
-            Gtk.TreeIter iter;
-
             AppInfo default_app = view.get_default_app ();
-            store_apps = new Gtk.ListStore (3, typeof (AppInfo), typeof (string), typeof (Icon));
+            store_apps = new GLib.ListStore (typeof (AppChoice));
+            store_apps.append (new AppChoice (default_app, default_app.get_name (), ensure_icon (default_app)));
             unowned List<AppInfo> apps = view.get_open_with_apps ();
             foreach (var app in apps) {
-                store_apps.append (out iter);
-                store_apps.set (iter,
-                                AppsColumn.APP_INFO, app,
-                                AppsColumn.LABEL, app.get_name (),
-                                AppsColumn.ICON, ensure_icon (app));
+                store_apps.append (new AppChoice (app, app.get_name (), ensure_icon (app)));
             }
-            store_apps.append (out iter);
-            store_apps.set (iter,
-                            AppsColumn.LABEL, _("Other Application…"));
-            store_apps.prepend (out iter);
-            store_apps.set (iter,
-                            AppsColumn.APP_INFO, default_app,
-                            AppsColumn.LABEL, default_app.get_name (),
-                            AppsColumn.ICON, ensure_icon (default_app));
+            store_apps.append (new AppChoice (null, _("Other Application…"), null));
 
-            var renderer = new Gtk.CellRendererText ();
-            var pix_renderer = new Gtk.CellRendererPixbuf ();
+            var factory = new Gtk.SignalListItemFactory ();
+            factory.setup.connect (setup_app_row);
+            factory.bind.connect (bind_app_row);
 
-            var combo = new Gtk.ComboBox.with_model ((Gtk.TreeModel) store_apps);
-            combo.active = 0;
-            combo.valign = Gtk.Align.CENTER;
-            combo.pack_start (pix_renderer, false);
-            combo.pack_start (renderer, true);
-            combo.add_attribute (renderer, "text", AppsColumn.LABEL);
-            combo.add_attribute (pix_renderer, "gicon", AppsColumn.ICON);
-
-            combo.changed.connect (combo_open_with_changed);
+            open_with_dropdown = new Gtk.DropDown (store_apps, null) {
+                factory = factory,
+                valign = Gtk.Align.CENTER
+            };
+            open_with_dropdown.notify["selected"].connect (combo_open_with_changed);
 
             var key_label = make_key_label (_("Open with:"));
 
             info_grid.attach (key_label, 0, n, 1, 1);
-            info_grid.attach_next_to (combo, key_label, Gtk.PositionType.RIGHT);
+            info_grid.attach_next_to (open_with_dropdown, key_label, Gtk.PositionType.RIGHT);
             n++;
         }
 
@@ -876,16 +860,9 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         }
     }
 
-    private void combo_owner_changed (Gtk.ComboBox combo) {
-        Gtk.TreeIter iter;
-        string user;
+    private void combo_owner_changed () {
+        var user = store_users.get_string (owner_dropdown.selected);
         Posix.uid_t? uid = null;
-
-        if (!combo.get_active_iter (out iter)) {
-            return;
-        }
-
-        store_users.get (iter, 0, out user);
 
         if (!goffile.can_set_owner ()) {
             critical ("error can't set user");
@@ -911,16 +888,9 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         }
     }
 
-    private void combo_group_changed (Gtk.ComboBox combo) {
-        Gtk.TreeIter iter;
-        string group;
+    private void combo_group_changed () {
+        var group = store_groups.get_string (group_dropdown.selected);
         Posix.uid_t? gid;
-
-        if (!combo.get_active_iter (out iter)) {
-            return;
-        }
-
-        store_groups.get (iter, 0, out group);
 
         if (!goffile.can_set_group ()) {
             critical ("error can't set group");
@@ -980,14 +950,13 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         var permission_box = new Gtk.ListBox () {
             selection_mode = NONE
         };
-        // FIXME: use constants in Gtk4
-        permission_box.get_style_context ().add_class ("frame");
-        permission_box.get_style_context ().add_class ("rich-list");
-        permission_box.get_style_context ().add_class ("boxed-list");
-        permission_box.get_style_context ().add_class ("separators");
-        permission_box.add (perm_button_user);
-        permission_box.add (perm_button_group);
-        permission_box.add (perm_button_other);
+        permission_box.add_css_class ("frame");
+        permission_box.add_css_class ("rich-list");
+        permission_box.add_css_class ("boxed-list");
+        permission_box.add_css_class ("separators");
+        permission_box.append (perm_button_user);
+        permission_box.append (perm_button_group);
+        permission_box.append (perm_button_other);
 
         var perm_grid = new Gtk.Grid () {
             column_spacing = 6,
@@ -1073,19 +1042,15 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
     private Gtk.Widget? create_owner_choice () {
         Gtk.Widget? choice = null;
         if (selection_can_set_owner ()) {
-            GLib.List<string> users;
-            Gtk.TreeIter iter;
-
-            store_users = new Gtk.ListStore (1, typeof (string));
-            users = PF.UserUtils.get_user_names ();
+            GLib.List<string> users = PF.UserUtils.get_user_names ();
+            store_users = new Gtk.StringList (null);
             int owner_index = -1;
             int i = 0;
             foreach (var user in users) {
                 if (user == goffile.owner) {
                     owner_index = i;
                 }
-                store_users.append (out iter);
-                store_users.set (iter, 0, user);
+                store_users.append (user);
                 i++;
             }
 
@@ -1093,23 +1058,14 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
              * It happens when the owner has no matching identifier in the password file.
              */
             if (owner_index == -1) {
-                store_users.prepend (out iter);
-                store_users.set (iter, 0, goffile.owner);
+                store_users.splice (0, 0, { goffile.owner });
             }
 
-            var combo = new Gtk.ComboBox.with_model ((Gtk.TreeModel) store_users);
-            var renderer = new Gtk.CellRendererText ();
-            combo.pack_start (renderer, true);
-            combo.add_attribute (renderer, "text", 0);
-            if (owner_index == -1) {
-                combo.set_active (0);
-            } else {
-                combo.set_active (owner_index);
-            }
-
-            combo.changed.connect (combo_owner_changed);
-
-            choice = (Gtk.Widget) combo;
+            owner_dropdown = new Gtk.DropDown (store_users, null) {
+                selected = owner_index == -1 ? 0 : owner_index
+            };
+            owner_dropdown.notify["selected"].connect (combo_owner_changed);
+            choice = owner_dropdown;
         } else {
             string? common_owner = get_common_owner ();
             if (common_owner == null) {
@@ -1129,11 +1085,8 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         Gtk.Widget choice;
 
         if (selection_can_set_group ()) {
-            GLib.List<string> groups;
-            Gtk.TreeIter iter;
-
-            store_groups = new Gtk.ListStore (1, typeof (string));
-            groups = goffile.get_settable_group_names ();
+            GLib.List<string> groups = goffile.get_settable_group_names ();
+            store_groups = new Gtk.StringList (null);
             int group_index = -1;
             int i = 0;
             foreach (var group in groups) {
@@ -1141,8 +1094,7 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
                     group_index = i;
                 }
 
-                store_groups.append (out iter);
-                store_groups.set (iter, 0, group);
+                store_groups.append (group);
                 i++;
             }
 
@@ -1150,24 +1102,14 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
              * It happens when the owner has no matching identifier in the password file.
              */
             if (group_index == -1) {
-                store_groups.prepend (out iter);
-                store_groups.set (iter, 0, goffile.owner);
+                store_groups.splice (0, 0, { goffile.owner });
             }
 
-            var combo = new Gtk.ComboBox.with_model ((Gtk.TreeModel) store_groups);
-            var renderer = new Gtk.CellRendererText ();
-            combo.pack_start (renderer, true);
-            combo.add_attribute (renderer, "text", 0);
-
-            if (group_index == -1) {
-                combo.set_active (0);
-            } else {
-                combo.set_active (group_index);
-            }
-
-            combo.changed.connect (combo_group_changed);
-
-            choice = (Gtk.Widget) combo;
+            group_dropdown = new Gtk.DropDown (store_groups, null) {
+                selected = group_index == -1 ? 0 : group_index
+            };
+            group_dropdown.notify["selected"].connect (combo_group_changed);
+            choice = group_dropdown;
         } else {
             string? common_group = get_common_group ();
             if (common_group == null) {
@@ -1192,43 +1134,46 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         return icon;
     }
 
-    private void combo_open_with_changed (Gtk.ComboBox combo) {
-        Gtk.TreeIter iter;
-        string app_label;
-        AppInfo? app;
+    private void setup_app_row (GLib.Object object) {
+        var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 3);
+        box.append (new Gtk.Image ());
+        box.append (new Gtk.Label (null) { xalign = 0 });
+        ((Gtk.ListItem) object).child = box;
+    }
 
-        if (!combo.get_active_iter (out iter)) {
+    private void bind_app_row (GLib.Object object) {
+        var item = (Gtk.ListItem) object;
+        var choice = (AppChoice) item.item;
+        var image = (Gtk.Image) item.child.get_first_child ();
+        image.gicon = choice.icon;
+        image.visible = choice.icon != null;
+        ((Gtk.Label) image.get_next_sibling ()).label = choice.label;
+    }
+
+    private void combo_open_with_changed () {
+        var choice = (AppChoice?) open_with_dropdown.selected_item;
+        if (choice == null) {
             return;
         }
 
-        store_apps.get (iter,
-                        AppsColumn.LABEL, out app_label,
-                        AppsColumn.APP_INFO, out app);
-
-        if (app == null) {
-            MimeActions.choose_app_for_glib_file.begin (
-                goffile.location,
-                this,
-                (obj, res) => {
-                    var app_chosen = MimeActions.choose_app_for_glib_file.end (res);
-                    if (app_chosen != null) {
-                        store_apps.prepend (out iter);
-                        store_apps.set (iter,
-                                        AppsColumn.APP_INFO, app_chosen,
-                                        AppsColumn.LABEL, app_chosen.get_name (),
-                                        AppsColumn.ICON, ensure_icon (app_chosen));
-                        combo.set_active (0);
-                    }
-                }
-            );
+        if (choice.app == null) {
+            choose_other_app.begin ();
         } else {
             try {
                 foreach (var mime in mimes) {
-                    app.set_as_default_for_type (mime);
+                    choice.app.set_as_default_for_type (mime);
                 }
             } catch (Error e) {
                 critical ("Couldn't set as default: %s", e.message);
             }
+        }
+    }
+
+    private async void choose_other_app () {
+        var app = yield MimeActions.choose_app_for_glib_file (goffile.location, this);
+        if (app != null) {
+            store_apps.insert (0, new AppChoice (app, app.get_name (), ensure_icon (app)));
+            open_with_dropdown.selected = 0;
         }
     }
 
