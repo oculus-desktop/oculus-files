@@ -128,7 +128,8 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
         get {
             var root = get_root ();
             var focus = root != null ? root.get_focus () : null;
-            return focus != null && focus is Gtk.Text && focus.is_ancestor (this);
+            /* A name that wraps, as under an icon, is edited in a Gtk.TextView */
+            return focus != null && (focus is Gtk.Text || focus is Gtk.TextView) && focus.is_ancestor (this);
         }
     }
 

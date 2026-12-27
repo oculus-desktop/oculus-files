@@ -451,7 +451,7 @@ namespace Files.View {
                 content = view.get_main_widget ();
                 var focus = window.get_focus ();
                 /* Not while something is being typed, as in the path bar */
-                if (((Slot) slot).is_active && !(focus is Gtk.Text)) {
+                if (((Slot) slot).is_active && !(focus is Gtk.Text || focus is Gtk.TextView)) {
                     slot.grab_focus ();
                 }
                 var directory = dir.file;
