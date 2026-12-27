@@ -262,22 +262,40 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
     }
 
     public virtual void focus_view () {
-        if (view.child_focus (Gtk.DirectionType.TAB_FORWARD)) {
-            return;
+        view.child_focus (Gtk.DirectionType.TAB_FORWARD);
+
+        /* A folder just shown may have no cell to take the keyboard until it is laid out, and the cell that took it
+         * goes if the list is filled again. GTK then leaves the window with no focus, or gives it to the first button
+         * of the header, and no key does anything in the folder. So it is watched for a moment. */
+        if (focus_watch == 0) {
+            focus_frames = 0;
+            focus_watch = view.add_tick_callback (keep_focus);
+        } else {
+            focus_frames = 0;
+        }
+    }
+
+    private uint focus_watch = 0;
+    private int focus_frames = 0;
+
+    private bool keep_focus (Gtk.Widget widget, Gdk.FrameClock clock) {
+        var root = widget.get_root ();
+        var focus = root != null ? root.get_focus () : null;
+        var strayed = focus == null ||
+                      (focus.get_ancestor (typeof (Gtk.HeaderBar)) != null && !(focus is Gtk.Text));
+
+        if (root != null && strayed) {
+            widget.child_focus (Gtk.DirectionType.TAB_FORWARD);
+        } else if (focus == null || !focus.is_ancestor (widget)) {
+            focus_frames = int.MAX - 1; // Something else was given the keyboard
         }
 
-        /* A folder just shown has no cell to take the keyboard until it is laid out. Without this the window is left
-         * with no focus at all, and no key does anything. */
-        int frames = 0;
-        view.add_tick_callback ((widget) => {
-            var root = widget.get_root ();
-            if (root == null || root.get_focus () != null) {
-                return Source.REMOVE; // Something else has the keyboard by now
-            }
+        if (++focus_frames < 15) {
+            return Source.CONTINUE;
+        }
 
-            return widget.child_focus (Gtk.DirectionType.TAB_FORWARD) || ++frames > 10
-                   ? Source.REMOVE : Source.CONTINUE;
-        });
+        focus_watch = 0;
+        return Source.REMOVE;
     }
 
     /* The folder shown where something is dropped on no item */
