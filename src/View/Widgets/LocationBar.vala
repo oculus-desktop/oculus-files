@@ -508,8 +508,12 @@ namespace Files.View.Chrome {
         }
 
         private bool on_key_pressed (uint keyval, uint keycode, Gdk.ModifierType state) {
-            if (!bar.editing || !search_mode) {
+            if (!bar.editing) {
                 return false;
+            }
+
+            if (!search_mode) {
+                return on_path_key_pressed (keyval, state);
             }
 
             switch (keyval) {
@@ -532,6 +536,33 @@ namespace Files.View.Chrome {
 
                 case Gdk.Key.ISO_Left_Tab:
                     search_results.move (-1);
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        /* With Control, up takes the typed path to its folder and down goes back to the crumbs */
+        private bool on_path_key_pressed (uint keyval, Gdk.ModifierType state) {
+            if (!(Gdk.ModifierType.CONTROL_MASK in state)) {
+                return false;
+            }
+
+            switch (keyval) {
+                case Gdk.Key.Up:
+                case Gdk.Key.KP_Up:
+                    bar.text = FileUtils.get_parent_path_from_path (bar.text);
+                    var entry = ((Gtk.Window) get_root ()).get_focus () as Gtk.Editable;
+                    if (entry != null) {
+                        entry.set_position (-1);
+                    }
+
+                    return true;
+
+                case Gdk.Key.Down:
+                case Gdk.Key.KP_Down:
+                    cancel ();
                     return true;
 
                 default:
