@@ -245,17 +245,8 @@ namespace Files.View.Chrome {
             allow_adding_results = false;
             adding_timeout = Timeout.add (DELAY_ADDING_RESULTS, on_adding_timeout);
 
-            new Thread<void*> (null, () => {
-                local_search_finished = false;
-                while (!file_search_operation.is_cancelled () && directory_queue.size > 0) {
-                    visit (search_term, include_hidden, file_search_operation, folder);
-                }
-
-                local_search_finished = true;
-                Idle.add (send_search_finished);
-
-                return null;
-            });
+            local_search_finished = false;
+            search_folders (folder, include_hidden);
 
             get_recent_results.begin (search_term);
             var bookmarks_matched = new Gee.LinkedList<Match> ();
@@ -268,6 +259,27 @@ namespace Files.View.Chrome {
             }
 
             add_results (bookmarks_matched, Section.BOOKMARK);
+        }
+
+        /* Searches on a thread. A new search replaces the fields while an old thread may still be running, so it keeps
+         * what it works with itself: what it read through them could be freed under it */
+        private void search_folders (GLib.File folder, bool include_hidden) {
+            var term = search_term;
+            var cancel = file_search_operation;
+            var queue = directory_queue;
+
+            new Thread<void*> (null, () => {
+                while (!cancel.is_cancelled () && queue.size > 0) {
+                    visit (term, include_hidden, cancel, folder, queue);
+                }
+
+                if (cancel == file_search_operation) {
+                    local_search_finished = true;
+                    Idle.add (send_search_finished);
+                }
+
+                return null;
+            });
         }
 
         private bool on_adding_timeout () {
@@ -539,8 +551,9 @@ namespace Files.View.Chrome {
                                   FileAttribute.STANDARD_TYPE + "," +
                                   FileAttribute.STANDARD_ICON;
 
-        void visit (string term, bool include_hidden, Cancellable cancel, GLib.File root_folder) {
-            var folder = directory_queue.poll ();
+        void visit (string term, bool include_hidden, Cancellable cancel, GLib.File root_folder,
+                    Gee.Queue<GLib.File> queue) {
+            var folder = queue.poll ();
 
             if (folder == null) {
                 return;
@@ -586,7 +599,7 @@ namespace Files.View.Chrome {
                     }
 
                     if (info.get_file_type () == FileType.DIRECTORY) {
-                        directory_queue.add (folder.resolve_relative_path (info.get_name ()));
+                        queue.add (folder.resolve_relative_path (info.get_name ()));
                     }
 
                     bool begins_with;
@@ -615,7 +628,10 @@ namespace Files.View.Chrome {
 
                 /* use a closure here to get vala to pass the userdata that we actually want */
                 Idle.add (() => {
-                    add_results (new_results, in_root ? Section.LOCAL : Section.DEEP);
+                    if (cancel == file_search_operation) {
+                        add_results (new_results, in_root ? Section.LOCAL : Section.DEEP);
+                    }
+
                     return GLib.Source.REMOVE;
                 });
 
