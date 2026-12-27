@@ -113,6 +113,7 @@ if get_option('app')
     subdir('filechooser-portal')
     subdir('src')
     subdir('plugins')
+    subdir('src' / 'tests')
 endif
 subdir('data')
 subdir('pantheon-files-daemon')

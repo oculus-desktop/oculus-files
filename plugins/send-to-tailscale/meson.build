@@ -1,6 +1,6 @@
 send_to_tailscale_plugin_dir = join_paths(plugin_dir, 'core')
 
-shared_module(
+files_plugin_modules += shared_module(
     'pantheon-files-send-to-tailscale',
     'plugin.vala',
     dependencies: [pantheon_files_core_dep, dependency('json-glib-1.0')],

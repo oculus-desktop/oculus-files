@@ -3,11 +3,7 @@ files_app_test_lib = static_library(
     'files-app-test',
     files_app_sources,
     filechooser_portal_sources,
-    dependencies: [
-        pantheon_files_deps,
-        dependency('gdk-x11-3.0'),
-        dependency('gdk-wayland-3.0')
-    ],
+    dependencies: pantheon_files_deps,
     build_by_default: false,
     install: false,
 )
@@ -32,7 +28,7 @@ files_app_test_deps = declare_dependency(
 
 # Each program gets its own HOME and XDG folders under the build tree. They share a display, so they run one
 # at a time.
-foreach name : ['Window', 'View', 'Chooser', 'Sidebar', 'Menu', 'PathBar', 'CommandLine']
+foreach name : ['Window', 'View', 'Menu', 'Sidebar', 'PathBar', 'Chooser', 'CommandLine', 'Plugin']
     exec = executable(
         'App' + name + 'Tests',
         'Harness.vala',
@@ -44,8 +40,13 @@ foreach name : ['Window', 'View', 'Chooser', 'Sidebar', 'Menu', 'PathBar', 'Comm
     )
 
     home = meson.current_build_dir() / 'home-' + name
+    needs = [files_test_schemas]
+    if name == 'Plugin'
+        needs += files_plugin_modules
+    endif
+
     test('App' + name + 'Tests', exec,
-        depends: files_test_schemas,
+        depends: needs,
         is_parallel: false,
         timeout: 120,
         env: [
@@ -55,6 +56,8 @@ foreach name : ['Window', 'View', 'Chooser', 'Sidebar', 'Menu', 'PathBar', 'Comm
             'XDG_CACHE_HOME=' + home / '.cache',
             'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(),
             'GSETTINGS_BACKEND=memory',
+            'FILES_TEST_PLUGINS=' + meson.project_source_root() / 'plugins',
+            'FILES_TEST_PLUGINS_BUILT=' + meson.project_build_root() / 'plugins',
         ]
     )
 endforeach

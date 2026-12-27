@@ -15,7 +15,7 @@ void test_opens_folder () {
     assert_cmpstr (here (), CompareOperator.EQ, root);
     assert_cmpint (container ().view_mode, CompareOperator.EQ, Files.ViewMode.ICON);
     assert_cmpstr (window.tab_view.selected_page.title, CompareOperator.EQ, tab_title ("project"));
-    assert_cmpint (((Files.View.Slot) container ().view).displayed_files_count, CompareOperator.EQ, 3);
+    assert_cmpuint (view ().model.get_length (), CompareOperator.EQ, 3);
 }
 
 void test_navigation () {
@@ -130,6 +130,22 @@ void test_tabs () {
     Harness.spin ();
 }
 
+/* Keys must work in the folder gone to, without anything having been clicked first */
+void test_focus_follows () {
+    var other = Harness.mkdir (root, "sub2");
+    Harness.write (other, "inside");
+    foreach (var mode in new Files.ViewMode[] { Files.ViewMode.ICON, Files.ViewMode.LIST, Files.ViewMode.MILLER_COLUMNS }) {
+        open (root, mode);
+        foreach (var path in new string[] { other, root }) {
+            visit (path);
+            Harness.wait_until (() => {
+                var focus = window.get_focus ();
+                return focus != null && focus.is_ancestor (view ());
+            }, "the view of %s to have the keyboard".printf (path));
+        }
+    }
+}
+
 /* Closes the window with work still waiting in its views, then lets all of it come due */
 void close_window_now () {
     window.quit ();
@@ -178,6 +194,7 @@ void main_window_tests () {
     var suite = new TestSuite ("window");
     Harness.add (suite, "opens-folder", test_opens_folder, make_project);
     Harness.add (suite, "navigation", test_navigation, make_project);
+    Harness.add (suite, "focus-follows", test_focus_follows, make_project);
     Harness.add (suite, "view-modes", test_view_modes, make_project);
     Harness.add (suite, "tabs", test_tabs, make_project);
     Harness.add (suite, "close-while-busy", test_close_while_busy, make_project);

@@ -17,7 +17,7 @@ string folder (string name) {
 }
 
 uint shown () {
-    return (uint) slot ().displayed_files_count;
+    return view ().model.get_length ();
 }
 
 /* The names listed in the view, which follows changes (the slot only counts them when it loads) */
@@ -54,10 +54,21 @@ void test_selection () {
         Harness.spin ();
         assert_cmpstr (selection (), CompareOperator.EQ, "");
 
+    }
+}
+
+void test_escape () {
+    if (!Harness.Input.start ()) {
+        return;
+    }
+
+    foreach (var mode in MODES) {
+        open (root, mode);
+        Harness.Input.fill_screen (window);
         select (root, { "two.txt" });
-        Harness.send_key (window.get_focus (), Gdk.Key.Escape);
-        Harness.spin ();
-        assert_cmpstr (selection (), CompareOperator.EQ, "");
+        view ().view.grab_focus ();
+        Harness.Input.key (Gdk.Key.Escape);
+        Harness.wait_until (() => selection () == "", "Escape to clear the selection");
     }
 }
 
@@ -148,22 +159,22 @@ void test_zoom () {
     foreach (var mode in MODES) {
         open (root, mode);
         act ("zoom", new Variant.string ("ZOOM_NORMAL"));
-        var normal = view ().icon_size;
+        var normal = (int) view ().zoom_level;
         act ("zoom", new Variant.string ("ZOOM_IN"));
-        assert_cmpint (view ().icon_size, CompareOperator.GT, normal);
+        assert_cmpint ((int) view ().zoom_level, CompareOperator.GT, normal);
         act ("zoom", new Variant.string ("ZOOM_OUT"));
-        assert_cmpint (view ().icon_size, CompareOperator.EQ, normal);
+        assert_cmpint ((int) view ().zoom_level, CompareOperator.EQ, normal);
         for (int i = 0; i < 12; i++) {
             act ("zoom", new Variant.string ("ZOOM_OUT"));
         }
 
-        var smallest = view ().icon_size;
+        var smallest = (int) view ().zoom_level;
         assert_cmpint (smallest, CompareOperator.LT, normal);
         for (int i = 0; i < 12; i++) {
             act ("zoom", new Variant.string ("ZOOM_IN"));
         }
 
-        assert_cmpint (view ().icon_size, CompareOperator.GT, normal);
+        assert_cmpint ((int) view ().zoom_level, CompareOperator.GT, normal);
         act ("zoom", new Variant.string ("ZOOM_NORMAL"));
         Harness.spin ();
     }
@@ -174,12 +185,7 @@ string order () {
     view ().select_all ();
     var names = new StringBuilder ();
     foreach (unowned var file in view ().get_selected_files ()) {
-        /* The icon view lists its selection from the bottom up */
-        if (container ().view_mode == Files.ViewMode.ICON) {
-            names.prepend (file.basename + " ");
-        } else {
-            names.append (file.basename + " ");
-        }
+        names.append (file.basename + " ");
     }
 
     view ().unselect_all ();
@@ -282,9 +288,8 @@ void test_new_and_rename () {
         Harness.spin (400);
 
         view_action ("background", "new", new Variant.string ("FILE"));
-        Harness.wait_until (() => Harness.find<Files.AbstractEditableLabel> (view ()) != null, "a file to name");
-        Harness.spin (100);
-        Harness.send_key (window.get_focus (), Gdk.Key.Escape);
+        wait_editor ();
+        Harness.find<Marble.EditableLabel> (view ()).cancel ();
         Harness.wait_until (() => !view ().renaming, "renaming to end");
         Harness.spin (400);
         /* The new file keeps the name it was given */
@@ -308,21 +313,63 @@ void test_new_and_rename () {
     }
 }
 
+/* The label appears once the view has scrolled to the file */
+void wait_editor () {
+    Harness.wait_until (() => view ().renaming && Harness.find<Marble.EditableLabel> (view ()) != null &&
+                        (window.get_focus () is Gtk.Text || window.get_focus () is Gtk.TextView),
+                        "the name to be edited");
+    Harness.spin (100);
+}
+
 /* Types a new name into the label being edited and presses Enter */
 void type_name (string name) {
-    /* The label appears once the view has scrolled to the file */
-    Harness.wait_until (() => Harness.find<Files.AbstractEditableLabel> (view ()) != null, "the name to be edited");
-    Harness.spin (100);
-    var label = Harness.find<Files.AbstractEditableLabel> (view ());
-    var text_view = window.get_focus () as Gtk.TextView;
-    if (text_view != null) {
-        text_view.buffer.text = name;
+    wait_editor ();
+    var wrapped = window.get_focus () as Gtk.TextView;
+    if (wrapped != null) {
+        wrapped.buffer.text = name;
     } else {
-        label.set_text (name);
+        ((Gtk.Editable) window.get_focus ()).text = name;
     }
 
-    Harness.send_key (window.get_focus (), Gdk.Key.Return);
+    Harness.find<Marble.EditableLabel> (view ()).commit ();
     Harness.spin ();
+}
+
+/* Keys pressed while a name is being edited are the editor's, not the view's */
+void test_rename_keys () {
+    if (!Harness.Input.start ()) {
+        return;
+    }
+
+    foreach (var mode in MODES) {
+        var dir = folder ("typing");
+        open (dir, mode);
+        Harness.Input.fill_screen (window);
+        select (dir, { "one.txt" });
+        view ().view.grab_focus ();
+        Harness.Input.key (Gdk.Key.F2);
+        wait_editor ();
+        /* The stem is selected: Delete removes it from the name, and the file stays */
+        Harness.Input.key (Gdk.Key.Delete);
+        Harness.spin (500);
+        assert_true (view ().renaming);
+        assert_null (Harness.find_toplevel (typeof (Gtk.Dialog)));
+        assert_true (Harness.exists (Path.build_filename (dir, "one.txt")));
+        Harness.Input.type ("typed");
+        Harness.Input.key (Gdk.Key.Return);
+        Harness.wait_until (() => Harness.exists (Path.build_filename (dir, "typed.txt")), "the typed name");
+        Harness.spin (400);
+
+        select (dir, { "two.txt" });
+        view ().view.grab_focus ();
+        Harness.Input.key (Gdk.Key.F2);
+        wait_editor ();
+        Harness.Input.type ("gone");
+        Harness.Input.key (Gdk.Key.Escape);
+        Harness.wait_until (() => !view ().renaming, "renaming to end");
+        Harness.spin (400);
+        assert_true (Harness.exists (Path.build_filename (dir, "two.txt")));
+    }
 }
 
 void test_templates () {
@@ -335,9 +382,8 @@ void test_templates () {
     var made = Path.build_filename (dir, "Untitled letter.odt");
     Harness.wait_until (() => Harness.exists (made), "the file from the template");
     Harness.wait_contents (made, "Dear");
-    Harness.wait_until (() => Harness.find<Files.AbstractEditableLabel> (view ()) != null, "naming it");
-    Harness.spin (100);
-    Harness.send_key (window.get_focus (), Gdk.Key.Escape);
+    wait_editor ();
+    Harness.find<Marble.EditableLabel> (view ()).cancel ();
     Harness.spin (400);
 }
 
@@ -372,6 +418,81 @@ void confirm (string label) {
     Harness.wait_until (() => Harness.find_toplevel (typeof (Gtk.Dialog)) == null, "the dialog to close");
 }
 
+/* What the view answers the toolkit while files are dragged over it, and what a drop does */
+void test_drag_and_drop () {
+    var all = Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK;
+    foreach (var mode in MODES) {
+        var dir = folder ("dragged");
+        var sub = Harness.mkdir (dir, "target");
+        var outside = Harness.scratch ("outside");
+        open (dir, mode);
+        var view = view ();
+        view.unselect_all ();
+        assert_null (view.view.drag_requested ());
+
+        select (dir, { "two.txt" });
+        assert_nonnull (view.view.drag_requested ());
+
+        var target = Files.File.get (File.new_for_path (sub));
+        target.ensure_query_info ();
+        Files.File? item = null;
+        for (uint i = 0; i < view.model.get_n_items (); i++) {
+            var file = (Files.File) view.model.get_item (i);
+            if (file.basename == "target") {
+                item = file;
+            }
+        }
+
+        assert_nonnull (item);
+        /* The view's own files move by default */
+        assert_cmpint (view.view.drop_hover (item, all, 1, 1, 0), CompareOperator.EQ, Gdk.DragAction.MOVE);
+        assert_cmpint (view.view.drop_hover (item, Gdk.DragAction.COPY, 1, 1, 0), CompareOperator.EQ,
+                       Gdk.DragAction.COPY);
+        assert_true (item.drop_target);
+        assert_cmpint (view.view.drop_hover (item, Gdk.DragAction.MOVE, 1, 1, 0), CompareOperator.EQ,
+                       Gdk.DragAction.MOVE);
+        assert_cmpint (view.view.drop_hover (item, Gdk.DragAction.ASK, 1, 1, 0), CompareOperator.EQ,
+                       Gdk.DragAction.ASK);
+        /* Off the folder, the folder shown is what takes the drop */
+        view.view.drop_hover (null, all, 1, 1, 0);
+        assert_false (item.drop_target);
+
+        /* Onto the folder */
+        var value = Value (typeof (Gdk.FileList));
+        value.set_boxed (new Gdk.FileList.from_array ({ File.new_for_path (Path.build_filename (dir, "two.txt")) }));
+        assert_true (view.view.dropped (item, value, Gdk.DragAction.MOVE, 1, 1, 0));
+        Harness.wait_until (() => Harness.exists (Path.build_filename (sub, "two.txt")) &&
+                                  !Harness.exists (Path.build_filename (dir, "two.txt")), "the moved file");
+
+        /* From elsewhere onto the folder shown */
+        value = Value (typeof (Gdk.FileList));
+        value.set_boxed (new Gdk.FileList.from_array ({ File.new_for_path (Harness.write (outside, "brought")) }));
+        assert_true (view.view.dropped (null, value, Gdk.DragAction.COPY, 1, 1, 0));
+        Harness.wait_until (() => Harness.exists (Path.build_filename (dir, "brought")), "the copied file");
+        assert_true (Harness.exists (Path.build_filename (outside, "brought")));
+        assert_false (view.view.dropped (null, Value (typeof (string)), Gdk.DragAction.COPY, 1, 1, 0));
+        Harness.spin (400);
+    }
+}
+
+/* A folder held over in the icon view opens */
+void test_spring_open () {
+    var dir = folder ("sprung");
+    var sub = Harness.mkdir (dir, "target");
+    open (dir, Files.ViewMode.ICON);
+    Files.File? item = null;
+    for (uint i = 0; i < view ().model.get_n_items (); i++) {
+        var file = (Files.File) view ().model.get_item (i);
+        if (file.basename == "target") {
+            item = file;
+        }
+    }
+
+    view ().view.drop_hover (item, Gdk.DragAction.COPY, 1, 1, 0);
+    Harness.wait_until (() => Common.here () == sub, "the folder to open");
+    wait_loaded ();
+}
+
 void make_views () {
     root = folder ("views");
 }
@@ -389,6 +510,7 @@ int main (string[] args) {
     Harness.start_application ();
     var suite = new TestSuite ("view");
     Harness.add (suite, "selection", test_selection, make_views, remove_templates);
+    Harness.add (suite, "escape-clears", test_escape, make_views, remove_templates);
     Harness.add (suite, "hidden-files", test_hidden_files, make_views, remove_templates);
     Harness.add (suite, "empty-folder", test_empty_folder, make_views, remove_templates);
     Harness.add (suite, "outside-changes", test_outside_changes, make_views, remove_templates);
@@ -398,7 +520,10 @@ int main (string[] args) {
     Harness.add (suite, "sorting", test_sorting, make_views, remove_templates);
     Harness.add (suite, "copy-paste", test_copy_paste, make_views, remove_templates);
     Harness.add (suite, "new-and-rename", test_new_and_rename, make_views, remove_templates);
+    Harness.add (suite, "rename-keys", test_rename_keys, make_views, remove_templates);
     Harness.add (suite, "templates", test_templates, make_views, remove_templates);
+    Harness.add (suite, "drag-and-drop", test_drag_and_drop, make_views, remove_templates);
+    Harness.add (suite, "spring-open", test_spring_open, make_views, remove_templates);
     Harness.add (suite, "delete", test_delete, make_views, remove_templates);
     TestSuite.get_root ().add_suite ((owned) suite);
     return Harness.run ();

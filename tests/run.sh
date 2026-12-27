@@ -64,6 +64,6 @@ bwrap --dev-bind / / --bind "$sdk" /usr --ro-bind "$sdk/etc/ld.so.cache" /etc/ld
     env PATH="$run/bin:/usr/bin" LD_LIBRARY_PATH="$lib" XDG_RUNTIME_DIR="$run/runtime" WAYLAND_DISPLAY="$run/runtime/files-tests" \
         XDG_DATA_DIRS=/usr/share GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none NO_AT_BRIDGE=1 \
         DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent \
-        GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+        GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix FILES_TEST_INPUT_BUS="$DBUS_SESSION_BUS_ADDRESS" LANG=C.UTF-8 LC_ALL=C.UTF-8 \
         sh -c 'glib-compile-schemas "$1" && export GSETTINGS_SCHEMA_DIR="$1" && shift && exec meson test --no-rebuild "$@"' \
         sh "$run/schemas" -C "$build" "$@"

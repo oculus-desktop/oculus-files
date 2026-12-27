@@ -17,7 +17,7 @@ namespace Harness {
             return false;
         }
 
-        if (!Gtk.init_check (ref args)) {
+        if (!Gtk.init_check ()) {
             if (bus != null) {
                 bus.stop ();
             }
@@ -287,28 +287,34 @@ namespace Harness {
             found.add (widget);
         }
 
-        var container = widget as Gtk.Container;
-        if (container != null) {
-            container.forall ((child) => collect_into (child, type, found));
+        for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+            collect_into (child, type, found);
         }
     }
 
-    /* Every descendant of the given type, in tree order */
+    /* Every descendant of the given type, popovers included, in tree order */
     public GenericArray<unowned Gtk.Widget> find_all (Gtk.Widget root, Type type) {
         var found = new GenericArray<unowned Gtk.Widget> ();
         collect_into (root, type, found);
         return found;
     }
 
+    /* The first one, preferring what is on screen */
     public T? find<T> (Gtk.Widget root) {
         var found = find_all (root, typeof (T));
+        for (uint i = 0; i < found.length; i++) {
+            if (found[i].get_mapped ()) {
+                return (T) found[i];
+            }
+        }
+
         return found.length == 0 ? null : (T) found[0];
     }
 
     public Gtk.Window? find_toplevel (Type type) {
-        foreach (unowned var window in Gtk.Window.list_toplevels ()) {
-            if (window.visible && window.get_type ().is_a (type)) {
-                return window;
+        foreach (unowned var widget in Gtk.Window.list_toplevels ()) {
+            if (widget.visible && widget.get_type ().is_a (type)) {
+                return (Gtk.Window) widget;
             }
         }
 
@@ -317,82 +323,202 @@ namespace Harness {
 
     public Gtk.Button? find_button (Gtk.Widget root, string label) {
         var buttons = find_all (root, typeof (Gtk.Button));
+        Gtk.Button? hidden = null;
         for (uint i = 0; i < buttons.length; i++) {
             var button = (Gtk.Button) buttons[i];
             if (button.label != null && button.label.replace ("_", "") == label) {
-                return button;
+                if (button.get_mapped ()) {
+                    return button;
+                }
+
+                hidden = button;
             }
         }
 
-        return null;
+        return hidden;
     }
 
-    /* The text of every label under a widget, one per line */
+    /* The text of every label on screen under a widget, one per line */
     public string label_text (Gtk.Widget root) {
         var text = new StringBuilder ();
         var labels = find_all (root, typeof (Gtk.Label));
         for (uint i = 0; i < labels.length; i++) {
-            text.append (((Gtk.Label) labels[i]).label);
-            text.append_c ('\n');
+            if (labels[i].get_mapped ()) {
+                text.append (((Gtk.Label) labels[i]).label);
+                text.append_c ('\n');
+            }
         }
 
         return text.str;
     }
 
-    public void send_key (Gtk.Widget widget, uint keyval, Gdk.ModifierType state = 0) {
-        var window = widget.get_toplevel ().get_window ();
-        var seat = Gdk.Display.get_default ().get_default_seat ();
-        Gdk.KeymapKey[] keys;
-        Gdk.Keymap.get_for_display (Gdk.Display.get_default ()).get_entries_for_keyval (keyval, out keys);
-        foreach (var type in new Gdk.EventType[] { Gdk.EventType.KEY_PRESS, Gdk.EventType.KEY_RELEASE }) {
-            var event = new Gdk.Event (type);
-            /* Freeing the event releases the window it names */
-            window.@ref ();
-            event.key.window = window;
-            event.key.send_event = 1;
-            event.key.time = Gdk.CURRENT_TIME;
-            event.key.state = state;
-            event.key.keyval = keyval;
-            event.key.hardware_keycode = keys.length > 0 ? (uint16) keys[0].keycode : 0;
-            event.set_device (seat.get_keyboard ());
-            Gtk.main_do_event (event);
+    /* The label of every item of a menu, in order, submenus and sections included */
+    public string menu_labels (MenuModel model) {
+        var labels = new StringBuilder ();
+        for (int i = 0; i < model.get_n_items (); i++) {
+            string label;
+            if (model.get_item_attribute (i, Menu.ATTRIBUTE_LABEL, "s", out label)) {
+                labels.append (label.replace ("__", "\x01").replace ("_", "").replace ("\x01", "_") + "\n");
+            }
+
+            foreach (unowned var link in new string[] { Menu.LINK_SECTION, Menu.LINK_SUBMENU }) {
+                var child = model.get_item_link (i, link);
+                if (child != null) {
+                    labels.append (menu_labels (child));
+                }
+            }
         }
+
+        return labels.str;
     }
 
-    /* Presses and releases a pointer button over a widget, at (x, y) within it or else in its middle */
-    public void click (Gtk.Widget widget, uint button = 1, Gdk.ModifierType state = 0, int x = -1, int y = -1) {
-        var window = widget.get_window ();
-        Gtk.Allocation allocation;
-        widget.get_allocation (out allocation);
-        /* A widget without its own window draws into its parent's, offset by its allocation */
-        var own = !widget.get_has_window ();
-        /* An entry takes the pointer through an input window of its own */
-        var inputs = window.get_children_with_user_data (widget);
-        if (own && inputs.length () > 0) {
-            window = inputs.data;
-            own = false;
+    /* Chooses the item of a popover menu as a click on it would */
+    public void choose (Gtk.PopoverMenu popover, string label) {
+        string action;
+        Variant? target;
+        assert_true (find_item (popover.menu_model, label, out action, out target));
+        assert_true (popover.activate_action_variant (action, target));
+        popover.popdown ();
+        spin ();
+    }
+
+    private bool find_item (MenuModel model, string wanted, out string action, out Variant? target) {
+        action = "";
+        target = null;
+        for (int i = 0; i < model.get_n_items (); i++) {
+            string label;
+            if (model.get_item_attribute (i, Menu.ATTRIBUTE_LABEL, "s", out label) &&
+                label.replace ("_", "") == wanted &&
+                model.get_item_attribute (i, Menu.ATTRIBUTE_ACTION, "s", out action)) {
+
+                target = model.get_item_attribute_value (i, Menu.ATTRIBUTE_TARGET, null);
+                return true;
+            }
+
+            foreach (unowned var link in new string[] { Menu.LINK_SECTION, Menu.LINK_SUBMENU }) {
+                var child = model.get_item_link (i, link);
+                if (child != null && find_item (child, wanted, out action, out target)) {
+                    return true;
+                }
+            }
         }
 
-        double at_x = (x < 0 ? allocation.width / 2 : x) + (own ? allocation.x : 0);
-        double at_y = (y < 0 ? allocation.height / 2 : y) + (own ? allocation.y : 0);
-        int origin_x, origin_y;
-        window.get_origin (out origin_x, out origin_y);
-        var seat = Gdk.Display.get_default ().get_default_seat ();
-        var time = (uint32) (get_monotonic_time () / 1000);
-        foreach (var type in new Gdk.EventType[] { Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE }) {
-            var event = new Gdk.Event (type);
-            window.@ref ();
-            event.button.window = window;
-            event.button.send_event = 1;
-            event.button.time = time++;
-            event.button.x = at_x;
-            event.button.y = at_y;
-            event.button.x_root = origin_x + at_x;
-            event.button.y_root = origin_y + at_y;
-            event.button.button = button;
-            event.button.state = state;
-            event.set_device (seat.get_pointer ());
-            Gtk.main_do_event (event);
+        return false;
+    }
+
+    /* Real keys and pointer, from the headless mutter of tests/run.sh, which names its bus here. Nothing else can
+     * make events in GTK 4, so cases that need them are skipped where there is no such mutter. */
+    public class Input {
+        private const string NAME = "org.gnome.Mutter.RemoteDesktop";
+        private static DBusConnection? connection;
+        private static string session;
+
+        public static bool start () {
+            var address = Environment.get_variable ("FILES_TEST_INPUT_BUS");
+            if (address == null) {
+                Test.skip ("needs real input, which only tests/run.sh provides");
+                return false;
+            }
+
+            if (connection != null) {
+                return true;
+            }
+
+            try {
+                connection = new DBusConnection.for_address_sync (
+                    address,
+                    DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION
+                );
+                connection.exit_on_close = false;
+                var reply = connection.call_sync (NAME, "/org/gnome/Mutter/RemoteDesktop", NAME, "CreateSession", null,
+                                                  new VariantType ("(o)"), DBusCallFlags.NONE, 10000);
+                reply.get ("(o)", out session);
+                notify ("Start", null);
+            } catch (Error e) {
+                error (e.message);
+            }
+
+            return true;
+        }
+
+        private static void notify (string method, Variant? args) {
+            try {
+                connection.call_sync (NAME, session, NAME + ".Session", method, args, null, DBusCallFlags.NONE, 10000);
+            } catch (Error e) {
+                error (e.message);
+            }
+        }
+
+        public static void key_event (uint keyval, bool pressed) {
+            notify ("NotifyKeyboardKeysym", new Variant ("(ub)", keyval, pressed));
+            spin (20);
+        }
+
+        /* Presses and releases a key, with modifiers held */
+        public static void key (uint keyval, Gdk.ModifierType state = 0) {
+            uint[] held = {};
+            if ((state & Gdk.ModifierType.CONTROL_MASK) != 0) {
+                held += Gdk.Key.Control_L;
+            }
+            if ((state & Gdk.ModifierType.SHIFT_MASK) != 0) {
+                held += Gdk.Key.Shift_L;
+            }
+            if ((state & Gdk.ModifierType.ALT_MASK) != 0) {
+                held += Gdk.Key.Alt_L;
+            }
+
+            foreach (var modifier in held) {
+                key_event (modifier, true);
+            }
+            key_event (keyval, true);
+            key_event (keyval, false);
+            foreach (var modifier in held) {
+                key_event (modifier, false);
+            }
+            spin (100);
+        }
+
+        public static void type (string text) {
+            for (int i = 0; i < text.length; i++) {
+                key (text[i]);
+            }
+        }
+
+        /* A Wayland client is not told where it is, so the window fills the monitor */
+        public static void fill_screen (Gtk.Window window) {
+            /* Not fullscreen, which would hide the header bar */
+            window.maximize ();
+            wait_until (() => window.get_width () == 1280 && window.get_height () == 800, "a window filling the screen");
+            spin (300);
+        }
+
+        /* Moves the pointer to a point of a widget, its middle if x is negative */
+        public static void move_to (Gtk.Widget widget, double x = -1, double y = -1) {
+            Graphene.Point point = { x < 0 ? widget.get_width () / 2.0f : (float) x,
+                                     x < 0 ? widget.get_height () / 2.0f : (float) y };
+            Graphene.Point at;
+            assert_true (widget.compute_point ((Gtk.Widget) widget.get_root (), point, out at));
+            motion (-4000, -4000);
+            motion (at.x, at.y);
+        }
+
+        public static void motion (double dx, double dy) {
+            notify ("NotifyPointerMotionRelative", new Variant ("(dd)", dx, dy));
+            spin (60);
+        }
+
+        public static void button (uint number, bool pressed) {
+            /* BTN_LEFT, BTN_MIDDLE, BTN_RIGHT */
+            int code = number == 1 ? 0x110 : number == 2 ? 0x112 : 0x111;
+            notify ("NotifyPointerButton", new Variant ("(ib)", code, pressed));
+            spin (60);
+        }
+
+        public static void click (Gtk.Widget widget, uint number = 1, double x = -1, double y = -1) {
+            move_to (widget, x, y);
+            button (number, true);
+            button (number, false);
+            spin (100);
         }
     }
 }

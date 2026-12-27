@@ -16,6 +16,10 @@ namespace Common {
 
     public void wait_loaded () {
         Harness.wait_until (() => {
+            if (window.tab_view.selected_page == null) {
+                return false;
+            }
+
             var content = container ();
             return content.slot != null && !content.is_loading && !content.is_frozen;
         }, "folder to load");
@@ -25,7 +29,8 @@ namespace Common {
     public void open (string path, Files.ViewMode mode) {
         if (window == null) {
             window = new Files.View.Window (Harness.app);
-            window.resize (1000, 700);
+            window.set_default_size (1000, 700);
+            window.present ();
             window.open_tabs.begin ({ File.new_for_path (path) }, mode, false);
             wait_loaded ();
         } else {
@@ -57,11 +62,11 @@ namespace Common {
     }
 
     public void act (string name, Variant? parameter = null) {
-        window.get_action_group ("win").activate_action (name, parameter);
+        ((ActionGroup) window).activate_action (name, parameter);
     }
 
     public void view_action (string group, string name, Variant? parameter = null) {
-        view ().get_action_group (group).activate_action (name, parameter);
+        assert_true (view ().activate_action_variant (group + "." + name, parameter));
     }
 
     public void select (string dir, string[] names) {

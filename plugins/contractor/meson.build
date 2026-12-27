@@ -1,6 +1,6 @@
 contractor_plugin_dir = join_paths(plugin_dir, 'core')
 
-shared_module(
+files_plugin_modules += shared_module(
     'pantheon-files-contractor',
     'plugin.vala',
     dependencies : pantheon_files_core_dep,

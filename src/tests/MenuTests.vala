@@ -14,76 +14,52 @@ string folder (Files.ViewMode mode = Files.ViewMode.LIST) {
     return path;
 }
 
-Gtk.Widget focused () {
-    Common.view ().grab_focus ();
-    Harness.spin ();
-    return Common.window.get_focus ();
-}
+const Files.ViewMode[] MODES = { Files.ViewMode.ICON, Files.ViewMode.LIST, Files.ViewMode.MILLER_COLUMNS };
 
+/* A real key, with the view holding the keyboard */
 void press (uint key, Gdk.ModifierType mods = 0) {
-    Harness.send_key (focused (), key, mods);
+    Common.view ().focus_view ();
+    Harness.wait_until (() => {
+        var focus = Common.window.get_focus ();
+        return focus != null && focus.is_ancestor (Common.view ());
+    }, "the view to have the keyboard");
+    Harness.Input.key (key, mods);
     Harness.spin ();
 }
 
-Gtk.Menu? shown_menu () {
-    foreach (unowned var toplevel in Gtk.Window.list_toplevels ()) {
-        if (!toplevel.visible) {
-            continue;
-        }
-
-        var menu = Harness.find<Gtk.Menu> (toplevel);
-        if (menu != null && menu.visible) {
-            return menu;
+Gtk.PopoverMenu? shown_menu () {
+    var popovers = Harness.find_all (Common.view (), typeof (Gtk.PopoverMenu));
+    for (uint i = 0; i < popovers.length; i++) {
+        var popover = (Gtk.PopoverMenu) popovers[i];
+        if (popover.has_css_class ("files-context-menu") && popover.visible) {
+            return popover;
         }
     }
 
     return null;
 }
 
-Gtk.Menu menu_for (string[] names) {
+/* The view is asked for its menu, as a right click or the Menu key makes it ask */
+Gtk.PopoverMenu menu_for (string[] names) {
+    Common.view ().unselect_all ();
+    Files.File? first = null;
     if (names.length > 0) {
         Common.select (Common.here (), names);
-    } else {
-        Common.view ().unselect_all ();
+        first = Common.view ().get_selected_files ().data;
     }
 
-    press (Gdk.Key.Menu);
+    Common.view ().view.context_menu_requested (first, 20, 20);
     Harness.wait_until (() => shown_menu () != null, "the context menu");
     return shown_menu ();
 }
 
-Gtk.MenuItem? item (Gtk.Menu menu, string label) {
-    foreach (unowned var child in menu.get_children ()) {
-        unowned var found = child as Gtk.MenuItem;
-        if (found == null) {
-            continue;
-        }
-
-        /* An item holds its name, and may hold its shortcut too */
-        var named = found.label != null && found.label.replace ("_", "") == label;
-        var labels = Harness.find_all (found, typeof (Gtk.Label));
-        for (uint i = 0; i < labels.length; i++) {
-            named = named || ((Gtk.Label) labels[i]).label.replace ("_", "") == label;
-        }
-
-        if (named) {
-            return found;
-        }
-    }
-
-    return null;
+bool has (Gtk.PopoverMenu menu, string label) {
+    return "\n" + label + "\n" in "\n" + Harness.menu_labels (menu.menu_model);
 }
 
-void put_away (Gtk.Menu menu) {
+void put_away (Gtk.PopoverMenu menu) {
     menu.popdown ();
     Harness.spin ();
-}
-
-void choose (Gtk.Menu menu, string label) {
-    var chosen = item (menu, label);
-    assert_nonnull (chosen);
-    chosen.activate ();
-    put_away (menu);
 }
 
 T dialog<T> () {
@@ -93,102 +69,151 @@ T dialog<T> () {
 }
 
 void test_menu_contents () {
-    folder ();
-    var menu = menu_for ({ "alpha.txt" });
-    assert_nonnull (item (menu, "Cut"));
-    assert_nonnull (item (menu, "Copy"));
-    assert_nonnull (item (menu, "Properties"));
-    assert_null (item (menu, "New"));
-    put_away (menu);
+    foreach (var mode in MODES) {
+        folder (mode);
+        var menu = menu_for ({ "alpha.txt" });
+        assert_true (has (menu, "Cut"));
+        assert_true (has (menu, "Copy"));
+        assert_true (has (menu, "Copy as Link"));
+        assert_true (has (menu, "Rename…"));
+        assert_true (has (menu, "Add to Bookmarks"));
+        assert_true (has (menu, "Properties"));
+        assert_false (has (menu, "New"));
+        put_away (menu);
 
-    menu = menu_for ({ "sub" });
-    assert_nonnull (item (menu, "Open in"));
-    assert_nonnull (item (menu, "Copy"));
-    put_away (menu);
+        menu = menu_for ({ "sub" });
+        assert_true (has (menu, "Open in"));
+        assert_true (has (menu, "New Tab"));
+        assert_true (has (menu, "New Window"));
+        assert_true (has (menu, "Copy"));
+        put_away (menu);
 
-    menu = menu_for ({});
-    assert_nonnull (item (menu, "New"));
-    assert_nonnull (item (menu, "Sort by"));
-    /* Nothing to paste yet */
-    assert_null (item (menu, "Paste"));
-    assert_null (item (menu, "Cut"));
-    put_away (menu);
+        menu = menu_for ({});
+        assert_true (has (menu, "New"));
+        assert_true (has (menu, "Empty File"));
+        assert_true (has (menu, "Sort by"));
+        assert_true (has (menu, "Folders Before Files"));
+        /* Nothing to paste yet */
+        assert_false (has (menu, "Paste"));
+        assert_false (has (menu, "Cut"));
+        put_away (menu);
+    }
 }
 
 void test_copy_and_paste_from_menu () {
-    var path = folder ();
-    choose (menu_for ({ "alpha.txt" }), "Copy");
-    Harness.spin (300);
-    var into = Path.build_filename (path, "sub");
-    var menu = menu_for ({ "sub" });
-    var paste = item (menu, "Paste into Folder");
-    if (paste == null) {
-        paste = item (menu, "Paste");
+    foreach (var mode in MODES) {
+        var path = folder (mode);
+        Harness.choose (menu_for ({ "alpha.txt" }), "Copy");
+        Harness.spin (300);
+        var into = Path.build_filename (path, "sub");
+        var menu = menu_for ({ "sub" });
+        assert_true (has (menu, "Paste into Folder"));
+        Harness.choose (menu, "Paste into Folder");
+        var copy = Path.build_filename (into, "alpha.txt");
+        Harness.wait_until (() => Harness.exists (copy), "the pasted copy");
+        Harness.wait_contents (copy, "alpha");
+        assert_true (Harness.exists (Path.build_filename (path, "alpha.txt")));
+        /* The menu goes with its popover, and the next one is made afresh */
+        Harness.wait_until (() => shown_menu () == null, "the menu to go");
+    }
+}
+
+/* The menu that a real right click or the Menu key brings up is the one for what it was on */
+void test_menu_from_input () {
+    if (!Harness.Input.start ()) {
+        return;
     }
 
-    assert_nonnull (paste);
-    paste.activate ();
-    put_away (menu);
-    var copy = Path.build_filename (into, "alpha.txt");
-    Harness.wait_until (() => Harness.exists (copy), "the pasted copy");
-    Harness.wait_contents (copy, "alpha");
-    assert_true (Harness.exists (Path.build_filename (path, "alpha.txt")));
+    foreach (var mode in MODES) {
+        folder (mode);
+        Harness.Input.fill_screen (Common.window);
+        Common.select (Common.here (), { "alpha.txt" });
+        press (Gdk.Key.Menu);
+        Harness.wait_until (() => shown_menu () != null, "the menu from the Menu key");
+        assert_true (has (shown_menu (), "Copy"));
+        Harness.Input.key (Gdk.Key.Escape);
+        Harness.wait_until (() => shown_menu () == null, "the menu to go");
+
+        /* The empty space at the bottom of the view is the folder itself */
+        var view = Common.view ().view;
+        Harness.Input.click (view, 3, mode == Files.ViewMode.MILLER_COLUMNS ? 40 : view.get_width () / 2,
+                             view.get_height () - 20);
+        Harness.wait_until (() => shown_menu () != null, "the menu from a right click");
+        assert_true (has (shown_menu (), "New"));
+        assert_cmpstr (Common.selection (), CompareOperator.EQ, "");
+        Harness.Input.key (Gdk.Key.Escape);
+        Harness.wait_until (() => shown_menu () == null, "the menu to go");
+    }
 }
 
 void test_keyboard_clipboard () {
-    var path = folder ();
-    Common.select (path, { "beta.txt" });
-    press (Gdk.Key.x, Gdk.ModifierType.CONTROL_MASK);
-    Harness.spin (300);
-    Common.visit (Path.build_filename (path, "sub"));
-    Harness.spin (300);
-    press (Gdk.Key.v, Gdk.ModifierType.CONTROL_MASK);
-    var moved = Path.build_filename (path, "sub", "beta.txt");
-    Harness.wait_until (() => Harness.exists (moved), "the moved file");
-    Harness.wait_until (() => !Harness.exists (Path.build_filename (path, "beta.txt")), "the original going");
+    if (!Harness.Input.start ()) {
+        return;
+    }
 
-    Common.select (Common.here (), { "inside" });
-    press (Gdk.Key.c, Gdk.ModifierType.CONTROL_MASK);
-    Harness.spin (300);
-    Common.visit (path);
-    Harness.spin (300);
-    press (Gdk.Key.v, Gdk.ModifierType.CONTROL_MASK);
-    Harness.wait_until (() => Harness.exists (Path.build_filename (path, "inside")), "the copy");
-    assert_true (Harness.exists (Path.build_filename (path, "sub", "inside")));
+    foreach (var mode in MODES) {
+        var path = folder (mode);
+        Harness.Input.fill_screen (Common.window);
+        Common.select (path, { "beta.txt" });
+        press (Gdk.Key.x, Gdk.ModifierType.CONTROL_MASK);
+        Harness.spin (300);
+        Common.visit (Path.build_filename (path, "sub"));
+        Harness.spin (300);
+        press (Gdk.Key.v, Gdk.ModifierType.CONTROL_MASK);
+        var moved = Path.build_filename (path, "sub", "beta.txt");
+        Harness.wait_until (() => Harness.exists (moved), "the moved file");
+        Harness.wait_until (() => !Harness.exists (Path.build_filename (path, "beta.txt")), "the original going");
+
+        Common.select (Common.here (), { "inside" });
+        press (Gdk.Key.c, Gdk.ModifierType.CONTROL_MASK);
+        Harness.spin (300);
+        Common.visit (path);
+        Harness.spin (300);
+        press (Gdk.Key.v, Gdk.ModifierType.CONTROL_MASK);
+        Harness.wait_until (() => Harness.exists (Path.build_filename (path, "inside")), "the copy");
+        assert_true (Harness.exists (Path.build_filename (path, "sub", "inside")));
+        Harness.spin (300);
+    }
 }
 
 void test_keyboard_navigation () {
-    var path = folder ();
-    Common.select (path, { "sub" });
-    press (Gdk.Key.Return);
-    Harness.wait_until (() => Common.here () == Path.build_filename (path, "sub"), "opening a folder");
-    Common.wait_loaded ();
-    Harness.spin (300);
+    if (!Harness.Input.start ()) {
+        return;
+    }
 
-    press (Gdk.Key.Left, Gdk.ModifierType.MOD1_MASK);
-    Harness.wait_until (() => Common.here () == path, "going back");
-    Common.wait_loaded ();
-    Harness.spin (300);
+    foreach (var mode in MODES) {
+        var path = folder (mode);
+        Harness.Input.fill_screen (Common.window);
+        Common.select (path, { "sub" });
+        press (Gdk.Key.Return);
+        Harness.wait_until (() => Common.here () == Path.build_filename (path, "sub"), "opening a folder");
+        Common.wait_loaded ();
 
-    press (Gdk.Key.End);
-    var last = Common.selection ();
-    press (Gdk.Key.Home);
-    assert_cmpstr (Common.selection (), CompareOperator.NE, last);
-    press (Gdk.Key.Escape);
-    assert_cmpstr (Common.selection (), CompareOperator.EQ, "");
+        press (Gdk.Key.Left, Gdk.ModifierType.ALT_MASK);
+        Harness.wait_until (() => Common.here () == path, "going back");
+        Common.wait_loaded ();
 
-    var normal = Common.view ().icon_size;
-    press (Gdk.Key.plus, Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK);
-    press (Gdk.Key.equal, Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK);
-    press (Gdk.Key.minus, Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK);
-    assert_cmpint (Common.view ().icon_size, CompareOperator.GE, normal);
+        press (Gdk.Key.End);
+        var last = Common.selection ();
+        press (Gdk.Key.Home);
+        assert_cmpstr (Common.selection (), CompareOperator.NE, last);
+        press (Gdk.Key.Escape);
+        assert_cmpstr (Common.selection (), CompareOperator.EQ, "");
 
-    press (Gdk.Key.N, Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK);
-    Harness.wait_until (() => Harness.exists (Path.build_filename (path, "untitled folder")), "the new folder");
-    Harness.wait_until (() => Harness.find<Files.AbstractEditableLabel> (Common.window) != null, "naming it");
-    Harness.spin ();
-    Harness.send_key (Common.window.get_focus (), Gdk.Key.Escape);
-    Harness.spin (300);
+        press (Gdk.Key.@0, Gdk.ModifierType.CONTROL_MASK);
+        var normal = (int) Common.view ().zoom_level;
+        press (Gdk.Key.equal, Gdk.ModifierType.CONTROL_MASK);
+        assert_cmpint ((int) Common.view ().zoom_level, CompareOperator.GT, normal);
+        press (Gdk.Key.minus, Gdk.ModifierType.CONTROL_MASK);
+        assert_cmpint ((int) Common.view ().zoom_level, CompareOperator.EQ, normal);
+
+        press (Gdk.Key.N, Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK);
+        Harness.wait_until (() => Harness.exists (Path.build_filename (path, "untitled folder")), "the new folder");
+        Harness.wait_until (() => Common.view ().renaming, "naming it");
+        Harness.Input.key (Gdk.Key.Escape);
+        Harness.wait_until (() => !Common.view ().renaming, "naming to end");
+        Harness.spin (300);
+    }
 }
 
 void test_properties () {
@@ -196,10 +221,15 @@ void test_properties () {
     var file = Path.build_filename (path, "alpha.txt");
     FileUtils.chmod (file, 0644);
     Common.select (path, { "alpha.txt" });
-    press (Gdk.Key.Return, Gdk.ModifierType.MOD1_MASK);
+    Common.view_action ("common", "properties");
     var properties = dialog<Files.View.PropertiesWindow> ();
     var text = Harness.label_text (properties);
     assert_true ("5 bytes" in text);
+
+    /* The permissions are on the other page */
+    var stack = Harness.find<Gtk.Stack> (properties);
+    stack.visible_child = stack.get_last_child ();
+    Harness.spin ();
 
     /* The permission buttons change the file's mode */
     var rows = Harness.find_all (properties, typeof (PermissionButton));
@@ -237,15 +267,15 @@ void test_properties () {
     code.text = "600";
     Harness.wait_until (() => mode_of (file) == 0600, "the typed permission");
 
+    stack.visible_child = stack.get_first_child ();
+    name.grab_focus ();
     name.text = "gamma.txt";
     name.activate ();
     /* Leaving the entry before the rename has finished does not rename the old file a second time */
     code.grab_focus ();
     Harness.wait_until (() => Harness.exists (Path.build_filename (path, "gamma.txt")), "the rename");
     assert_false (Harness.exists (file));
-    var settled = false;
-    Timeout.add (500, () => { settled = true; return Source.REMOVE; });
-    Harness.wait_until (() => settled, "any second rename");
+    Harness.spin (500);
     assert_null (Harness.find_toplevel (typeof (Granite.MessageDialog)));
     properties.destroy ();
 }
@@ -304,15 +334,15 @@ string entry_texts (Gtk.Widget widget) {
 void test_bulk_rename () {
     var path = folder ();
     Common.select (path, { "alpha.txt", "beta.txt" });
-    press (Gdk.Key.F2);
+    Common.view_action ("selection", "rename");
     var renamer = dialog<Files.RenamerDialog> ();
     var apply = Harness.find_button (renamer, "Rename");
     assert_nonnull (apply);
 
     /* Replace the name with one of our own, which gets numbered */
-    var radios = Harness.find_all (renamer, typeof (Gtk.RadioButton));
+    var radios = Harness.find_all (renamer, typeof (Gtk.ToggleButton));
     for (uint i = 0; i < radios.length; i++) {
-        var radio = (Gtk.RadioButton) radios[i];
+        var radio = (Gtk.ToggleButton) radios[i];
         if (radio.label == "Replace") {
             radio.active = true;
         }
@@ -329,7 +359,8 @@ void test_bulk_rename () {
 
     assert_nonnull (basename);
     basename.text = "photo";
-    renamer.get_action_group ("renamer").activate_action ("add-number", new Variant.uint32 (Files.RenamePosition.SUFFIX));
+    assert_true (renamer.activate_action_variant ("renamer.add-number",
+                                                  new Variant.uint32 (Files.RenamePosition.SUFFIX)));
     Harness.spin (600);
     assert_true (apply.sensitive);
     apply.clicked ();
@@ -374,6 +405,7 @@ int main (string[] args) {
     var suite = new TestSuite ("menu");
     Harness.add (suite, "contents", test_menu_contents, make_menus);
     Harness.add (suite, "copy-and-paste", test_copy_and_paste_from_menu, make_menus);
+    Harness.add (suite, "from-input", test_menu_from_input, make_menus);
     Harness.add (suite, "keyboard-clipboard", test_keyboard_clipboard, make_menus);
     Harness.add (suite, "keyboard-navigation", test_keyboard_navigation, make_menus);
     Harness.add (suite, "properties", test_properties, make_menus);

@@ -240,18 +240,18 @@ void test_filters_and_choices () {
     view.unselect_all ();
 
     /* Picking another filter lists again */
-    var filter_box = (Gtk.ComboBoxText) Harness.find_all (window, typeof (Gtk.ComboBoxText))[1];
-    var boxes = Harness.find_all (window, typeof (Gtk.ComboBoxText));
+    Gtk.DropDown? filter_box = null;
+    var boxes = Harness.find_all (window, typeof (Gtk.DropDown));
     for (uint i = 0; i < boxes.length; i++) {
-        var box = (Gtk.ComboBoxText) boxes[i];
-        if (box.get_active_text () == "Logs") {
+        var box = (Gtk.DropDown) boxes[i];
+        if (box.get_parent () is Files.FileChooserChoice) {
+            box.selected = 1; /* Western */
+        } else {
             filter_box = box;
-        } else if (box.active_id == "utf8") {
-            box.active_id = "latin";
         }
     }
 
-    filter_box.active = 0;
+    filter_box.selected = 0;
     Harness.spin (500);
     view = ((Files.View.Slot) container (window).view).get_directory_view ();
     view.select_all ();
@@ -302,15 +302,32 @@ string names (Files.AbstractDirectoryView view) {
     return joined.str;
 }
 
+/* The name of the file to save, once it has the keyboard */
+Gtk.Entry name_entry (Gtk.Window window) {
+    var entries = Harness.find_all (window, typeof (Gtk.Entry));
+    Gtk.Entry? found = null;
+    for (uint i = 0; i < entries.length; i++) {
+        if (((Gtk.Entry) entries[i]).placeholder_text == "Enter new filename") {
+            found = (Gtk.Entry) entries[i];
+        }
+    }
+
+    assert_nonnull (found);
+    Harness.wait_until (() => {
+        var focus = window.get_focus ();
+        return focus != null && focus.is_ancestor (found);
+    }, "the name to have the keyboard");
+    Harness.spin (200);
+    return found;
+}
+
 void test_save () {
     var builder = options ();
     builder.add ("{sv}", "current_name", new Variant.string ("new.txt"));
     string handle;
     var reply = ask ("SaveFile", builder, out handle);
     var window = dialog ();
-    Gtk.Entry entry;
-    Harness.wait_until (() => (window.get_focus () as Gtk.Entry) != null, "the name entry");
-    entry = (Gtk.Entry) window.get_focus ();
+    var entry = name_entry (window);
     assert_cmpstr (entry.text, CompareOperator.EQ, "new.txt");
     int start, end;
     entry.get_selection_bounds (out start, out end);
@@ -417,9 +434,61 @@ void test_closing () {
     finish (reply);
     assert_cmpuint (reply.response, CompareOperator.EQ, 2);
 
+    /* As does closing the window */
     reply = ask ("OpenFile", options (), out handle);
     window = dialog ();
-    Harness.send_key (window, Gdk.Key.Escape);
+    window.close_request ();
+    finish (reply);
+    assert_cmpuint (reply.response, CompareOperator.EQ, 2);
+}
+
+/* Typing in the view searches; Escape leaves the search, and then the dialog */
+void test_dialog_keys () {
+    if (!Harness.Input.start ()) {
+        return;
+    }
+
+    string handle;
+    var reply = ask ("OpenFile", options (), out handle);
+    var window = dialog ();
+    var view = ((Files.View.Slot) container (window).view).get_directory_view ();
+    view.focus_view ();
+    Harness.wait_until (() => {
+        var focus = window.get_focus ();
+        return focus != null && focus.is_ancestor (view);
+    }, "the view to have the keyboard");
+
+    var location = Harness.find<Files.View.Chrome.LocationBar> (window);
+    Harness.Input.type ("b");
+    Harness.wait_until (() => location.editing, "the search");
+    var bar = Harness.find<Marble.NavigationBar> (location);
+    assert_cmpstr (bar.text, CompareOperator.EQ, "b");
+    Harness.wait_until (() => "beta.log" in Harness.label_text (bar.suggestions), "the match");
+    Harness.spin (400);
+    /* Return selects the match */
+    Harness.Input.key (Gdk.Key.Return);
+    Harness.wait_until (() => names (view) == "beta.log", "the match selected");
+    assert_false (reply.done);
+    assert_false (location.editing);
+    button (window, "Cancel").clicked ();
+    finish (reply);
+
+    /* With Alt it is chosen */
+    reply = ask ("OpenFile", options (), out handle);
+    window = dialog ();
+    location = Harness.find<Files.View.Chrome.LocationBar> (window);
+    bar = Harness.find<Marble.NavigationBar> (location);
+    window.activate_action ("find", new Variant.string ("bet"));
+    Harness.wait_until (() => "beta.log" in Harness.label_text (bar.suggestions), "the match");
+    Harness.spin (400);
+    Harness.Input.key (Gdk.Key.Return, Gdk.ModifierType.ALT_MASK);
+    finish (reply);
+    assert_cmpuint (reply.response, CompareOperator.EQ, 0);
+    assert_cmpstr (reply.uris (), CompareOperator.EQ, uri ("beta.log"));
+
+    reply = ask ("OpenFile", options (), out handle);
+    window = dialog ();
+    Harness.Input.key (Gdk.Key.Escape);
     finish (reply);
     assert_cmpuint (reply.response, CompareOperator.EQ, 2);
 }
@@ -437,19 +506,20 @@ void test_dialog_actions () {
                    Files.ViewMode.LIST);
 
     var view = ((Files.View.Slot) content.view).get_directory_view ();
-    var normal = view.icon_size;
+    var normal = view.zoom_level;
     window.activate_action ("zoom", new Variant.string ("ZOOM_IN"));
-    assert_cmpint (view.icon_size, CompareOperator.GT, normal);
+    assert_cmpint ((int) view.zoom_level, CompareOperator.GT, (int) normal);
     window.activate_action ("zoom", new Variant.string ("ZOOM_OUT"));
-    assert_cmpint (view.icon_size, CompareOperator.EQ, normal);
+    assert_cmpint ((int) view.zoom_level, CompareOperator.EQ, (int) normal);
     window.activate_action ("zoom", new Variant.string ("ZOOM_NORMAL"));
 
     window.activate_action ("new-folder", null);
     var made = Path.build_filename (root, "untitled folder");
     Harness.wait_until (() => Harness.exists (made), "the new folder");
-    Harness.wait_until (() => Harness.find<Files.AbstractEditableLabel> (window) != null, "naming it");
+    view = ((Files.View.Slot) content.view).get_directory_view ();
+    Harness.wait_until (() => view.renaming, "naming it");
     Harness.spin ();
-    Harness.send_key (window.get_focus (), Gdk.Key.Escape);
+    Harness.find<Marble.EditableLabel> (view).cancel ();
     Harness.spin (400);
     DirUtils.remove (made);
     Harness.spin (400);
@@ -462,8 +532,25 @@ void test_dialog_actions () {
     window.activate_action ("refresh", null);
     Harness.spin (600);
     window.activate_action ("edit-path", null);
-    assert_true (window.get_focus () is Gtk.Entry);
+    assert_true (Harness.find<Files.View.Chrome.LocationBar> (window).editing);
     window.activate_action ("focus-current-container", null);
+    window.activate_action ("find", new Variant.string ("alp"));
+    assert_true (Harness.find<Files.View.Chrome.LocationBar> (window).editing);
+    window.activate_action ("focus-current-container", null);
+    window.activate_action ("show-hiddenfiles", null);
+    window.activate_action ("show-hiddenfiles", null);
+
+    window.activate_action ("go-to", new Variant.string ("RECENT"));
+    Harness.wait_until (() => content.location.has_uri_scheme ("recent"), "the recent files");
+    Harness.spin (300);
+    window.activate_action ("go-to", new Variant.string ("SERVER"));
+    Harness.wait_until (
+        () => Harness.find_toplevel (typeof (PF.ConnectServerDialog)) != null, "the server question"
+    );
+    var server = (Gtk.Dialog) Harness.find_toplevel (typeof (PF.ConnectServerDialog));
+    server.response (Gtk.ResponseType.CANCEL);
+    Harness.wait_until (() => Harness.find_toplevel (typeof (PF.ConnectServerDialog)) == null, "it closing");
+
     window.activate_action ("focus-sidebar", null);
     Harness.spin ();
     assert_true (window.get_focus ().is_ancestor (Harness.find<Sidebar.SidebarWindow> (window)));
@@ -505,6 +592,7 @@ int main (string[] args) {
     Harness.add (suite, "save-over-existing", test_save_over_existing, make_chosen);
     Harness.add (suite, "save-files", test_save_files, make_chosen);
     Harness.add (suite, "closing", test_closing, make_chosen);
+    Harness.add (suite, "keys", test_dialog_keys, make_chosen);
     Harness.add (suite, "actions", test_dialog_actions, make_chosen);
     TestSuite.get_root ().add_suite ((owned) suite);
     return Harness.run ();
