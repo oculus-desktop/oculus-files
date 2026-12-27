@@ -31,6 +31,11 @@ STATES = [
     {"name": "menu-file", "steps": [("right",) + FILE]},
     {"name": "menu-folder", "steps": [("right",) + FOLDER]},
     {"name": "menu-app", "steps": [("click", 1073, 82)]},
+    # With "Double-click to Navigate" on, one click on a folder stays and two open it
+    {"name": "double-click-one", "steps": [("click", 1073, 82), ("wait", 1), ("click", 1160, 208), ("wait", 1), ("key", "escape"), ("wait", 1), ("click", 700, 500), ("wait", 1), ("move", 500, 180), ("click", 525, 195), ("wait", 1)]},
+    {"name": "double-click-two", "steps": [("click", 1073, 82), ("wait", 1), ("click", 1160, 208), ("wait", 1), ("key", "escape"), ("wait", 1), ("click", 700, 500), ("wait", 1), ("double", 525, 195), ("wait", 2)]},
+    {"name": "single-click-folder", "steps": [("click", 700, 500), ("wait", 1), ("move", 500, 180), ("click", 525, 195), ("wait", 2)]},
+    {"name": "double-click-default", "steps": [("double", 525, 195), ("wait", 2)]},
     {"name": "menu-sidebar", "steps": [("right", 190, 145)]},
     {"name": "tabs", "steps": [("key", "ctrl+t"), ("wait", 1)]},
     {"name": "properties", "steps": [("click",) + FILE, ("key", "alt+return"), ("wait", 1)],
