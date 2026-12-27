@@ -71,7 +71,9 @@ public class Files.Plugins.SendToTailscale : Files.Plugins.Base {
 
     private SimpleAction send_action (string[] paths) {
         var action = new SimpleAction ("tailscale-send", VariantType.STRING);
-        action.activate.connect ((address) => send (address.get_string (), paths));
+        /* A copy: the closure does not keep the array passed in, which is gone once the menu is built */
+        string[] chosen = paths;
+        action.activate.connect ((address) => send (address.get_string (), chosen));
         return action;
     }
 
