@@ -443,6 +443,15 @@ public class Files.View.ChooserWindow : Gtk.ApplicationWindow, Files.View.ViewHo
         var focus = get_focus ();
         if (container != null && !container.locked_focus && focus != null && focus.is_ancestor (container)) {
             var mods = state & Gtk.accelerator_get_default_mod_mask ();
+            /* The views keep Escape to themselves, so it is taken before they see it. A name being typed and an open
+             * menu still use it. */
+            if (keyval == Gdk.Key.Escape && mods == 0 && !(focus is Gtk.Text || focus is Gtk.TextView) &&
+                focus.get_ancestor (typeof (Gtk.Popover)) == null) {
+
+                response (Gtk.ResponseType.DELETE_EVENT);
+                return Gdk.EVENT_STOP;
+            }
+
             if (mods == 0 || mods == Gdk.ModifierType.SHIFT_MASK) {
                 var uc = (unichar) Gdk.keyval_to_unicode (keyval);
                 if (uc.isprint () && !uc.isspace ()) {
