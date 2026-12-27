@@ -8,6 +8,9 @@ public class Files.FileChooserChoice : Gtk.Box {
     public string label { get; set; }
     public string selected { get; set; }
 
+    private Gtk.DropDown? combo = null;
+    private string[] keys = {};
+
     public FileChooserChoice.from_variant (Variant variant) requires (
         variant.is_of_type (new VariantType ("(ssa(ss)s)"))
     ) {
@@ -26,7 +29,7 @@ public class Files.FileChooserChoice : Gtk.Box {
 
         var label = new Gtk.Label (label);
         bind_property ("label", label, "label", BindingFlags.DEFAULT);
-        add (label);
+        append (label);
 
         if (options.n_children () == 0) {
             var check = new Gtk.CheckButton ();
@@ -42,18 +45,36 @@ public class Files.FileChooserChoice : Gtk.Box {
                 }
             );
 
-            add (check);
+            append (check);
         } else {
-            var combo = new Gtk.ComboBoxText ();
+            var labels = new Gtk.StringList (null);
             var iter = options.iterator ();
             string key, val;
 
             while (iter.next ("(ss)", out key, out val)) {
-                combo.append (key, val);
+                keys += key;
+                labels.append (val);
             }
 
-            bind_property ("selected", combo, "active-id", BindingFlags.BIDIRECTIONAL);
-            add (combo);
+            combo = new Gtk.DropDown (labels, null);
+            show_selected ();
+            combo.notify["selected"].connect (on_combo_selected);
+            notify["selected"].connect (show_selected);
+            append (combo);
+        }
+    }
+
+    private void on_combo_selected () {
+        if (combo.selected < keys.length) {
+            selected = keys[combo.selected];
+        }
+    }
+
+    private void show_selected () {
+        for (uint i = 0; i < keys.length; i++) {
+            if (keys[i] == selected) {
+                combo.selected = i;
+            }
         }
     }
 }

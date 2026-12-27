@@ -110,6 +110,7 @@ subdir('libcore')
 if get_option('app')
     portal_dep = dependency('libportal')
     portal_gtk4_dep = dependency('libportal-gtk4')
+    subdir('filechooser-portal')
     subdir('src')
 endif
 subdir('data')

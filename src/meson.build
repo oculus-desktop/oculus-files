@@ -15,6 +15,7 @@ pantheon_files_deps = [
 files_app_sources = files(
     'Application.vala',
     'DeepCount.vala',
+    'PortalStyle.vala',
     'ProgressUIHandler.vala',
 
     'Dialogs/AbstractPropertiesDialog.vala',
@@ -32,6 +33,7 @@ files_app_sources = files(
     'Utils/AppUtils.vala',
 
     'View/AbstractDirectoryView.vala',
+    'View/ChooserWindow.vala',
     'View/Menus/BreadcrumbMenu.vala',
     'View/Menus/ContextMenu.vala',
     'View/Menus/MenuBuilder.vala',
@@ -66,6 +68,7 @@ pantheon_files_exec = executable (
     meson.project_name (),
 
     files_app_sources,
+    filechooser_portal_sources,
     'main.vala',
 
     dependencies : pantheon_files_deps,

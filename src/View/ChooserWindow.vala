@@ -10,7 +10,7 @@ public interface Xdp.Request : Object {
 }
 
 /* The file open and save dialog: Files' sidebar, location bar and views, with buttons to accept or cancel */
-public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHost, Xdp.Request {
+public class Files.View.ChooserWindow : Gtk.ApplicationWindow, Files.View.ViewHost, Xdp.Request {
     public signal void response (Gtk.ResponseType response);
 
     public string parent_window { get; construct; }
@@ -43,7 +43,11 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
         }
 
         set {
-            if (value != null && !filter_box.set_active_id (value.get_filter_name ())) {
+            var index = value != null ? filter_index (value.get_filter_name ()) : -1;
+            if (index >= 0) {
+                filter_box.selected = index;
+                options.filter = filters[index];
+            } else if (value != null) {
                 options.filter = value;
             }
         }
@@ -62,12 +66,12 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
     private Gtk.Paned paned;
     private Gtk.Box content_box;
     private Gtk.Button accept_button;
-    private Gtk.ComboBoxText filter_box;
+    private Gtk.DropDown filter_box;
+    private Gtk.StringList filter_names;
     private Gtk.Entry? entry = null;
     private Gtk.Box choices_box;
 
     private ViewContainer? container = null;
-    private Gtk.EventControllerKey key_controller;
     private Gtk.FileFilter[] filters = {};
 
     private GLib.File? start_folder = null;
@@ -75,6 +79,10 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
     private string[] chosen_uris = {};
     private bool loaded_once = false;
     private bool closed = false;
+    private Gtk.CheckButton? read_only_check = null;
+    private GLib.File? wanted_file = null;
+    private uint wanted_id = 0;
+    private int wanted_tries = 0;
 
     private uint register_id = 0;
     private DBusConnection? dbus_connection = null;
@@ -103,11 +111,6 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
     }
 
     construct {
-        var files_app = GLib.Application.get_default () as Files.Application;
-        if (files_app != null) {
-            files_app.follow_color_scheme ();
-        }
-
         settings = new Settings ("io.elementary.files.file-chooser");
         app_preferences = new Settings ("io.elementary.files.preferences");
 
@@ -139,24 +142,25 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
         settings.get ("window-size", "(ii)", out width, out height);
         default_width = width;
         default_height = height;
-        type_hint = Gdk.WindowTypeHint.DIALOG;
         modal = true;
 
-        realize.connect (() => {
-            if (parent_window != "") {
-                var parent = ExternalWindow.from_handle (parent_window);
-                if (parent == null) {
-                    warning ("Failed to associate portal window with parent window %s", parent_window);
-                } else {
-                    parent.set_parent_of (get_window ());
-                }
-            }
-        });
+        /* The parent is set once there is a window on screen to set it for */
+        map.connect (on_mapped);
+        close_request.connect (on_close_request);
+    }
 
-        delete_event.connect (() => {
-            response (Gtk.ResponseType.DELETE_EVENT);
-            return true;
-        });
+    private void on_mapped () {
+        if (parent_window != "") {
+            var parent = ExternalWindow.from_handle (parent_window);
+            if (parent != null) {
+                parent.set_parent_of (get_surface ());
+            }
+        }
+    }
+
+    private bool on_close_request () {
+        response (Gtk.ResponseType.DELETE_EVENT);
+        return true;
     }
 
     private void set_accels () {
@@ -181,7 +185,7 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
         app.set_accels_for_action ("win.go-to::SERVER", {"<Alt>C"});
         app.set_accels_for_action ("win.go-to::UP", {"<Alt>Up"});
 
-        if (Gtk.StateFlags.DIR_RTL in get_style_context ().get_state ()) {
+        if (Gtk.Widget.get_default_direction () == Gtk.TextDirection.RTL) {
             app.set_accels_for_action ("win.focus-sidebar", {"<Ctrl><Alt>Right"});
             app.set_accels_for_action ("win.focus-current-container", {"<Ctrl><Alt>Left"});
             app.set_accels_for_action ("win.forward(1)", {"<Alt>Right", "XF86Forward"});
@@ -197,15 +201,17 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
             sensitive = false,
             tooltip_markup = Granite.markup_accel_tooltip ({"<Alt>Left"}, _("Previous"))
         };
-        button_back.get_style_context ().add_class (Gtk.STYLE_CLASS_FLAT);
-        button_back.slow_press.connect (() => activate_action ("back", new Variant.int32 (1)));
+        button_back.add_css_class ("flat");
+        button_back.add_css_class ("large-icons");
+        button_back.slow_press.connect (on_back_pressed);
 
         button_forward = new Chrome.ButtonWithMenu ("go-next-symbolic") {
             sensitive = false,
             tooltip_markup = Granite.markup_accel_tooltip ({"<Alt>Right"}, _("Next"))
         };
-        button_forward.get_style_context ().add_class (Gtk.STYLE_CLASS_FLAT);
-        button_forward.slow_press.connect (() => activate_action ("forward", new Variant.int32 (1)));
+        button_forward.add_css_class ("flat");
+        button_forward.add_css_class ("large-icons");
+        button_forward.slow_press.connect (on_forward_pressed);
 
         view_switcher = new Chrome.ViewSwitcher ((SimpleAction) lookup_action ("view-mode")) {
             margin_end = 12
@@ -215,7 +221,9 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
             in_chooser = true
         };
 
-        new_folder_button = new Gtk.Button.from_icon_name ("folder-new", Gtk.IconSize.LARGE_TOOLBAR) {
+        new_folder_button = new Gtk.Button () {
+            child = new Gtk.Image.from_icon_name ("folder-new") { pixel_size = 24 },
+            has_frame = false,
             action_name = "win.new-folder",
             tooltip_text = _("New Folder")
         };
@@ -231,20 +239,23 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
         menu.append_section (null, zoom_section);
 
         var menu_button = new Gtk.MenuButton () {
-            image = new Gtk.Image.from_icon_name ("open-menu", Gtk.IconSize.LARGE_TOOLBAR),
+            child = new Gtk.Image.from_icon_name ("open-menu") { pixel_size = 24 },
+            has_frame = false,
             menu_model = menu,
             tooltip_text = _("Menu")
         };
 
-        var header = new Hdy.HeaderBar () {
-            custom_title = new Gtk.Label (null)
+        /* A dialog has no close button: Cancel closes it */
+        var header = new Gtk.HeaderBar () {
+            title_widget = location_bar,
+            show_title_buttons = false
         };
         header.pack_start (button_back);
         header.pack_start (button_forward);
         header.pack_start (view_switcher);
-        header.pack_start (location_bar);
         header.pack_end (menu_button);
         header.pack_end (new_folder_button);
+        set_titlebar (header);
 
         sidebar = new Sidebar.SidebarWindow ();
         free_space_change.connect (sidebar.on_free_space_change);
@@ -253,28 +264,30 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
 
         var sidebar_width = settings.get_int ("sidebar-width");
         paned = new Gtk.Paned (HORIZONTAL) {
-            expand = true,
-            position = sidebar_width > 0 ? sidebar_width : app_preferences.get_int ("sidebar-width")
+            hexpand = true,
+            vexpand = true,
+            position = sidebar_width > 0 ? sidebar_width : app_preferences.get_int ("sidebar-width"),
+            start_child = sidebar,
+            end_child = content_box,
+            resize_start_child = false,
+            shrink_start_child = false,
+            resize_end_child = true,
+            shrink_end_child = false
         };
-        paned.pack1 (sidebar, false, false);
-        paned.pack2 (content_box, true, false);
 
         choices_box = new Gtk.Box (HORIZONTAL, 12) {
-            margin = 6,
-            margin_bottom = 0,
-            no_show_all = true
+            margin_start = 6,
+            margin_end = 6,
+            margin_top = 6,
+            visible = false
         };
 
-        filter_box = new Gtk.ComboBoxText () {
-            no_show_all = true,
+        filter_names = new Gtk.StringList (null);
+        filter_box = new Gtk.DropDown (filter_names, null) {
+            visible = false,
             valign = CENTER
         };
-        filter_box.changed.connect (() => {
-            var index = filter_box.active;
-            if (index >= 0 && index < filters.length) {
-                options.filter = filters[index];
-            }
-        });
+        filter_box.notify["selected"].connect (on_filter_selected);
 
         var cancel_button = new Gtk.Button.with_label (_("Cancel"));
         cancel_button.clicked.connect (() => response (Gtk.ResponseType.CANCEL));
@@ -283,26 +296,27 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
             use_underline = true,
             sensitive = false
         };
-        accept_button.get_style_context ().add_class (Gtk.STYLE_CLASS_SUGGESTED_ACTION);
+        accept_button.add_css_class ("suggested-action");
         accept_button.clicked.connect (accept);
 
         var buttons = new Gtk.Box (HORIZONTAL, 6) {
             homogeneous = true
         };
-        buttons.add (cancel_button);
-        buttons.add (accept_button);
+        buttons.append (cancel_button);
+        buttons.append (accept_button);
 
         var action_box = new Gtk.Box (HORIZONTAL, 6) {
-            margin = 6
+            margin_start = 6,
+            margin_end = 6,
+            margin_top = 6,
+            margin_bottom = 6
         };
 
         if (action == Gtk.FileChooserAction.OPEN) {
-            var read_only_check = new Gtk.CheckButton.with_label (_("Open File as Read Only"));
-            options.notify["multiple"].connect (() => {
-                read_only_check.label = options.multiple ? _("Open Files as Read Only") : _("Open File as Read Only");
-            });
+            read_only_check = new Gtk.CheckButton.with_label (_("Open File as Read Only"));
+            options.notify["multiple"].connect (on_multiple_changed);
             read_only_check.bind_property ("active", this, "read-only");
-            action_box.pack_start (read_only_check, false, false);
+            action_box.append (read_only_check);
         } else if (action == Gtk.FileChooserAction.SAVE) {
             entry = new Gtk.Entry () {
                 hexpand = true,
@@ -310,105 +324,137 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
             };
             entry.changed.connect (update_accept_button);
             entry.activate.connect (accept);
-            action_box.pack_start (entry, true, true);
+            action_box.append (entry);
         }
 
-        action_box.pack_end (buttons, false, false);
-        action_box.pack_end (filter_box, false, false);
-
-        var grid = new Gtk.Grid () {
-            orientation = VERTICAL
+        /* Filter and buttons stay at the end, whatever else is in the row */
+        var end_box = new Gtk.Box (HORIZONTAL, 6) {
+            halign = END,
+            hexpand = entry == null
         };
-        grid.add (header);
-        grid.add (paned);
-        grid.add (new Gtk.Separator (HORIZONTAL));
-        grid.add (choices_box);
-        grid.add (action_box);
-        grid.show_all ();
-        add (grid);
+        end_box.append (filter_box);
+        end_box.append (buttons);
+        action_box.append (end_box);
 
-        location_bar.escape.connect (() => {
-            focus_view ();
-            if (container != null) {
-                location_bar.set_display_path (container.uri);
-            }
-        });
-        /* An activated search result is selected, then accepted once its folder has loaded */
-        location_bar.file_chosen.connect ((file) => {
-            if (container == null) {
-                return;
-            }
+        var box = new Gtk.Box (VERTICAL, 0);
+        box.append (paned);
+        box.append (new Gtk.Separator (HORIZONTAL));
+        box.append (choices_box);
+        box.append (action_box);
+        child = box;
 
-            container.focus_location (file);
-            var tries = 0;
-            Timeout.add (100, () => {
-                if (closed || tries++ > 50) {
-                    return Source.REMOVE;
-                }
+        location_bar.file_chosen.connect (on_file_chosen);
+        location_bar.path_change_request.connect (on_location_path_change_request);
+        location_bar.focus_file_request.connect (on_location_focus_file_request);
 
-                unowned var selected = selection ();
-                if (selected != null && selected.data.location.equal (file)) {
-                    accept_button.sensitive = true;
-                    accept ();
-                    return Source.REMOVE;
-                }
-
-                return Source.CONTINUE;
-            });
-        });
-        location_bar.path_change_request.connect ((path, flag) => {
-            if (container != null) {
-                container.is_frozen = false;
-                Idle.add (() => {
-                    uri_path_change_request (path, flag);
-                    return Source.REMOVE;
-                });
-            }
-        });
-        location_bar.focus_file_request.connect ((location) => {
-            if (container != null) {
-                container.focus_location_if_in_current_directory (location, true);
-            }
-        });
-
-        sidebar.request_focus.connect (() => {
-            return container != null && !container.locked_focus && !(get_focus () is Gtk.Entry);
-        });
-        sidebar.sync_needed.connect (() => {
-            if (container != null) {
-                sidebar.sync_uri (container.uri);
-            }
-        });
+        sidebar.request_focus.connect (on_sidebar_request_focus);
+        sidebar.sync_needed.connect (on_sidebar_sync_needed);
         sidebar.path_change_request.connect (uri_path_change_request);
 
         /* As in Files, typing in the view starts a search */
-        key_controller = new Gtk.EventControllerKey (this) {
-            propagation_phase = CAPTURE
-        };
-        key_controller.key_pressed.connect ((keyval, keycode, state) => {
-            var focus = get_focus ();
-            if (container != null && !container.locked_focus && focus != null && focus.is_ancestor (container)) {
-                var mods = state & Gtk.accelerator_get_default_mod_mask ();
-                if (mods == 0 || mods == Gdk.ModifierType.SHIFT_MASK) {
-                    var uc = (unichar) Gdk.keyval_to_unicode (keyval);
-                    if (uc.isprint () && !uc.isspace ()) {
-                        activate_action ("find", uc.to_string ());
-                        return Gdk.EVENT_STOP;
-                    }
-                }
-            }
+        var typing = new Gtk.EventControllerKey () { propagation_phase = Gtk.PropagationPhase.CAPTURE };
+        typing.key_pressed.connect (on_typing);
+        ((Gtk.Widget) this).add_controller (typing);
 
-            return Gdk.EVENT_PROPAGATE;
-        });
+        /* Escape closes the dialog, unless what has the keyboard uses it itself */
+        var escape = new Gtk.EventControllerKey ();
+        escape.key_pressed.connect (on_escape);
+        ((Gtk.Widget) this).add_controller (escape);
     }
 
-    protected override bool key_press_event (Gdk.EventKey event) {
-        if (base.key_press_event (event)) {
-            return Gdk.EVENT_STOP;
+    private void on_back_pressed () {
+        ((GLib.ActionGroup) this).activate_action ("back", new Variant.int32 (1));
+    }
+
+    private void on_forward_pressed () {
+        ((GLib.ActionGroup) this).activate_action ("forward", new Variant.int32 (1));
+    }
+
+    private void on_filter_selected () {
+        var index = filter_box.selected;
+        if (index < filters.length) {
+            options.filter = filters[index];
+        }
+    }
+
+    private void on_multiple_changed () {
+        read_only_check.label = options.multiple ? _("Open Files as Read Only") : _("Open File as Read Only");
+    }
+
+    /* An activated search result is selected, then accepted once its folder has loaded */
+    private void on_file_chosen (GLib.File file) {
+        if (container == null) {
+            return;
         }
 
-        uint keyval;
-        event.get_keyval (out keyval);
+        container.focus_location (file);
+        wanted_file = file;
+        wanted_tries = 0;
+        if (wanted_id == 0) {
+            wanted_id = Timeout.add (100, accept_wanted);
+        }
+    }
+
+    private bool accept_wanted () {
+        if (closed || wanted_tries++ > 50) {
+            wanted_id = 0;
+            return Source.REMOVE;
+        }
+
+        unowned var selected = selection ();
+        if (selected != null && selected.data.location.equal (wanted_file)) {
+            wanted_id = 0;
+            accept_button.sensitive = true;
+            accept ();
+            return Source.REMOVE;
+        }
+
+        return Source.CONTINUE;
+    }
+
+    private void on_location_path_change_request (string path, Files.OpenFlag flag) {
+        if (container != null) {
+            container.is_frozen = false;
+            Idle.add (() => {
+                uri_path_change_request (path, flag);
+                return Source.REMOVE;
+            });
+        }
+    }
+
+    private void on_location_focus_file_request (GLib.File? location) {
+        if (container != null) {
+            container.focus_location_if_in_current_directory (location, true);
+        }
+    }
+
+    private bool on_sidebar_request_focus () {
+        return container != null && !container.locked_focus && !location_bar.editing;
+    }
+
+    private void on_sidebar_sync_needed () {
+        if (container != null) {
+            sidebar.sync_uri (container.uri);
+        }
+    }
+
+    private bool on_typing (uint keyval, uint keycode, Gdk.ModifierType state) {
+        var focus = get_focus ();
+        if (container != null && !container.locked_focus && focus != null && focus.is_ancestor (container)) {
+            var mods = state & Gtk.accelerator_get_default_mod_mask ();
+            if (mods == 0 || mods == Gdk.ModifierType.SHIFT_MASK) {
+                var uc = (unichar) Gdk.keyval_to_unicode (keyval);
+                if (uc.isprint () && !uc.isspace ()) {
+                    ((GLib.ActionGroup) this).activate_action ("find", new Variant.string (uc.to_string ()));
+                    return Gdk.EVENT_STOP;
+                }
+            }
+        }
+
+        return Gdk.EVENT_PROPAGATE;
+    }
+
+    private bool on_escape (uint keyval, uint keycode, Gdk.ModifierType state) {
         if (keyval == Gdk.Key.Escape) {
             response (Gtk.ResponseType.DELETE_EVENT);
             return Gdk.EVENT_STOP;
@@ -424,11 +470,6 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
         }
 
         base.show ();
-
-        unowned var window = get_window ();
-        if (window != null) {
-            window.focus (Gdk.CURRENT_TIME);
-        }
     }
 
     private ViewMode preferred_view_mode () {
@@ -469,20 +510,17 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
             container.add_view (mode, folder);
         }
 
-        content_box.add (container);
+        content_box.append (container);
         connect_content_signals (container);
         container.window = this;
         container.set_active_state (true, false);
         view_switcher.set_mode (mode);
 
         if (filters.length > 0) {
-            filter_box.show ();
+            filter_box.visible = true;
         }
 
-        if (choices_box.get_children ().length () > 0) {
-            choices_box.no_show_all = false;
-            choices_box.show_all ();
-        }
+        choices_box.visible = choices_box.get_first_child () != null;
 
         update_accept_button ();
     }
@@ -667,33 +705,41 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
     }
 
     public void add_choice (FileChooserChoice choice) {
-        choices_box.add (choice);
+        choices_box.append (choice);
     }
 
     public Variant[] get_choices () {
         Variant[] choices = {};
 
-        choices_box.get_children ().foreach ((w) => {
-            unowned var c = (FileChooserChoice) w;
+        for (var child = choices_box.get_first_child (); child != null; child = child.get_next_sibling ()) {
+            unowned var c = (FileChooserChoice) child;
             choices += new Variant ("(ss)", c.name, c.selected);
-        });
+        }
 
         return choices;
     }
 
     public void add_filter (Gtk.FileFilter filter) {
         var name = filter.get_filter_name ();
-        foreach (unowned var existing in filters) {
-            if (existing.get_filter_name () == name) {
-                return;
-            }
+        if (filter_index (name) >= 0) {
+            return;
         }
 
         filters += filter;
-        filter_box.append (name, name);
-        if (options.filter == null && filter_box.active < 0) {
-            filter_box.active = 0;
+        filter_names.append (name);
+        if (options.filter == null) {
+            options.filter = filter;
         }
+    }
+
+    private int filter_index (string? name) {
+        for (int i = 0; i < filters.length; i++) {
+            if (filters[i].get_filter_name () == name) {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     public new void close () throws DBusError, IOError {
@@ -712,14 +758,19 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
         return true;
     }
 
-    public override void destroy () {
+    public new void destroy () {
         if (!closed) {
             closed = true;
 
             int w, h;
-            get_size (out w, out h);
+            get_default_size (out w, out h);
             settings.set ("window-size", "(ii)", w, h);
             settings.set_int ("sidebar-width", paned.position);
+
+            if (wanted_id != 0) {
+                Source.remove (wanted_id);
+                wanted_id = 0;
+            }
 
             if (container != null) {
                 if (container.location != null) {
@@ -926,7 +977,7 @@ public class Files.View.ChooserWindow : Hdy.ApplicationWindow, Files.View.ViewHo
     }
 
     private void action_focus_sidebar () {
-        sidebar.focus ();
+        sidebar.focus_sidebar ();
     }
 
     private void action_focus_current_container () {

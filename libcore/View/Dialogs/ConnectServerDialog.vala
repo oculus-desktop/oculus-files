@@ -292,7 +292,16 @@ public class PF.ConnectServerDialog : Granite.Dialog {
         default_width = 400;
 
         type_dropdown.notify["selected"].connect (type_changed);
-        type_changed ();
+        if (supported_methods.length > 0) {
+            type_changed ();
+        } else {
+            /* Without GVfs's network backends there is nothing to connect with */
+            type_dropdown.sensitive = false;
+            connect_button.sensitive = false;
+            info_bar.message_type = Gtk.MessageType.ERROR;
+            info_label.label = _("No kind of network server can be connected to on this computer.");
+            info_bar.revealed = true;
+        }
 
         server_entry.changed.connect (on_server_changed);
         user_entry.changed.connect (on_user_changed);
@@ -400,7 +409,7 @@ public class PF.ConnectServerDialog : Granite.Dialog {
     }
 
     private bool valid_entries () {
-        bool valid = server_entry.is_valid &&
+        bool valid = supported_methods.length > 0 && server_entry.is_valid &&
             (user_entry.is_valid || !user_entry.visible) &&
             (domain_entry.is_valid || !domain_entry.visible) &&
             (password_entry.is_valid || !password_entry.visible);

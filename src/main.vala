@@ -23,6 +23,14 @@ public static int main (string[] args) {
     Environment.set_application_name (Config.APP_NAME);
     Environment.set_prgname (Config.APP_NAME);
 
+    if ("--portal" in args) {
+        /* The dialogs must not ask the desktop portal for anything: it waits for this process while it starts */
+        Environment.unset_variable ("GTK_USE_PORTAL");
+        var debug = Environment.get_variable ("GDK_DEBUG");
+        Environment.set_variable ("GDK_DEBUG", debug != null ? debug + ",no-portals" : "no-portals", true);
+        Environment.set_variable ("ADW_DISABLE_PORTAL", "1", true);
+    }
+
     var application = new Files.Application ();
 
     return application.run (args);
