@@ -80,8 +80,6 @@ public class Files.BreadcrumbMenu : GLib.Object {
             open_with.append_section (null, app_section);
             open_with.append_section (null, other);
             menu.append (new GLib.MenuItem.submenu (_("Open with"), open_with));
-        } else {
-            menu.append (Files.MenuBuilder.item (_("Open in Other Application…"), "crumb.open-other"));
         }
 
         if (siblings != null && siblings.can_load) {

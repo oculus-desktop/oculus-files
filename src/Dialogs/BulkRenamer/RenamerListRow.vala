@@ -48,9 +48,9 @@ public class Files.RenamerListRow : Gtk.ListBoxRow {
         var status_image = new Gtk.Image ();
 
         var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) {
-            margin_top = 6,
+            margin_top = 2,
             margin_end = 6,
-            margin_bottom = 6,
+            margin_bottom = 2,
             margin_start = 6
         };
         box.append (oldname_label);

@@ -39,7 +39,7 @@ protected abstract class Files.View.AbstractPropertiesDialog : Granite.Dialog {
     }
 
     construct {
-        default_width = 220;
+        width_request = 248;
 
         var info_header = new Granite.HeaderLabel (_("Info"));
 
@@ -62,6 +62,7 @@ protected abstract class Files.View.AbstractPropertiesDialog : Granite.Dialog {
         };
         layout.attach (stack, 0, 2, 2);
 
+        add_css_class ("properties-dialog");
         get_content_area ().append (layout);
 
         add_button (_("Close"), Gtk.ResponseType.CLOSE);
@@ -75,7 +76,7 @@ protected abstract class Files.View.AbstractPropertiesDialog : Granite.Dialog {
     }
 
     protected void create_header_title () {
-        header_title.add_css_class ("h2");
+        header_title.add_css_class ("title-2");
         header_title.hexpand = true;
         header_title.margin_top = 6;
         header_title.valign = CENTER;

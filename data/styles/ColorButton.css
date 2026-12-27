@@ -16,17 +16,17 @@
     -gtk-icon-size: 10px;
 }
 
-.color-tags .blue check { background-color: #64baff; }
-.color-tags .mint check { background-color: #43d6b5; }
-.color-tags .green check { background-color: #9bdb4d; }
-.color-tags .yellow check { background-color: #ffe16b; }
-.color-tags .orange check { background-color: #ffc27d; }
-.color-tags .red check { background-color: #ff8c82; }
-.color-tags .pink check { background-color: #f4679d; }
-.color-tags .purple check { background-color: #cd9ef7; }
-.color-tags .brown check { background-color: #a3907c; }
-.color-tags .slate check { background-color: #95a3ab; }
+.color-tags .blue check { background-color: #3689e6; }
+.color-tags .mint check { background-color: #28bca3; }
+.color-tags .green check { background-color: #68b723; }
+.color-tags .yellow check { background-color: #f9c440; }
+.color-tags .orange check { background-color: #ffa154; }
+.color-tags .red check { background-color: #ed5353; }
+.color-tags .pink check { background-color: #de3e80; }
+.color-tags .purple check { background-color: #a56de2; }
+.color-tags .brown check { background-color: #8a715e; }
+.color-tags .slate check { background-color: #667885; }
 
 .color-tags check:checked {
-    color: #333;
+    color: white;
 }

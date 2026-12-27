@@ -39,6 +39,7 @@ public class Files.Renamer : Object {
             hexpand = true,
             vexpand = true
         };
+        listbox.add_css_class ("bulk-rename");
         listbox.set_sort_func (sort_func);
         listbox.invalidate_sort ();
 

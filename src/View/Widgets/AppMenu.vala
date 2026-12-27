@@ -135,6 +135,7 @@ public class Files.AppMenu : Gtk.Popover {
         };
 
         var menu_box = new Gtk.Box (VERTICAL, 0) {
+            width_request = 242,
             margin_bottom = 6
         };
         menu_box.append (icon_size_box);

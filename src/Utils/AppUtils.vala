@@ -41,6 +41,9 @@ namespace Files {
             wrap = true,
             ellipsize = END,
             lines = 2,
+            /* Wrapping only where a value is longer than the dialog should be wide */
+            natural_wrap_mode = Gtk.NaturalWrapMode.NONE,
+            max_width_chars = 30,
             xalign = 0
         };
     }

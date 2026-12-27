@@ -948,6 +948,7 @@ public class Files.View.PropertiesWindow : AbstractPropertiesDialog {
         l_perm.use_markup = true;
 
         var permission_box = new Gtk.ListBox () {
+            hexpand = true,
             selection_mode = NONE
         };
         permission_box.add_css_class ("frame");

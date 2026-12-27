@@ -19,7 +19,7 @@ list.rich-list button.toggle {
 
 list:not(.horizontal) row.separator,
 list.separators:not(.horizontal) > row:not(.separator) + row:not(.separator) {
-    border-top: 1px solid @borders;
+    border-top: 1px solid alpha(currentColor, 0.15);
 }
 
 list.boxed-list {
@@ -36,4 +36,34 @@ list.boxed-list > row:last-child {
     border-bottom-left-radius: 6px;
     border-bottom-right-radius: 6px;
     border-bottom-width: 0;
+}
+
+/* The app menu, spaced as it was */
+popover.app-menu > contents {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+popover.app-menu checkbutton.menuitem {
+    padding: 5px 12px;
+}
+
+popover.app-menu modelbutton {
+    min-height: 27px;
+    padding: 4px 12px;
+}
+
+popover.app-menu .menu-header {
+    padding: 4px 12px;
+}
+
+.properties-dialog label link {
+    color: var(--accent-color);
+    text-decoration: underline;
+}
+
+/* The files to be renamed, listed closely */
+list.bulk-rename > row {
+    min-height: 0;
+    padding: 0 3px;
 }
