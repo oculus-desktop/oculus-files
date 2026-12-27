@@ -103,12 +103,13 @@ public class Files.FileOperations.EmptyTrashJob : CommonJob {
                 empty_button.add_css_class ("destructive-action");
                 empty_button.add_css_class ("destructive"); /* Granite's name for it */
 
-                message_dialog.response.connect ((response) => {
+                // Not named in the handler, which would keep the dialog and the job
+                message_dialog.response.connect ((source, response) => {
                     if (response == Gtk.ResponseType.YES) {
                         internal_empty_trash.begin ();
                     }
 
-                    message_dialog.destroy ();
+                    ((Gtk.Window) source).destroy ();
                 });
 
                 message_dialog.present ();

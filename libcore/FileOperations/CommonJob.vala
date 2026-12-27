@@ -503,10 +503,12 @@ public class Files.FileOperations.CommonJob {
                 dialog.show_error_details (details_text);
             }
 
-            dialog.response.connect ((response_id) => {
+            /* The handler must not name the dialog: it would keep it, and with it this job, whose end is what tells the
+             * views about the files it changed */
+            dialog.response.connect ((source, response_id) => {
                 result = response_id;
                 main_loop.quit ();
-                dialog.destroy ();
+                ((Gtk.Window) source).destroy ();
             });
 
             dialog.present ();
@@ -574,14 +576,15 @@ public class Files.FileOperations.CommonJob {
 
         Idle.add (() => {
             var dialog = new Files.FileConflictDialog (parent_window, src, dest, dest_dir);
-            dialog.response.connect ((response_id) => {
+            dialog.response.connect ((source, response_id) => {
+                var answered = (Files.FileConflictDialog) source;
                 result = response_id;
-                _apply_to_all = dialog.apply_to_all;
+                _apply_to_all = answered.apply_to_all;
                 if (response_id == Files.FileConflictDialog.ResponseType.RENAME) {
-                    _new_name = dialog.new_name;
+                    _new_name = answered.new_name;
                 }
                 main_loop.quit ();
-                dialog.destroy ();
+                answered.destroy ();
             });
 
             dialog.present ();
