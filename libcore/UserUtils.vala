@@ -130,7 +130,11 @@ namespace PF.UserUtils {
         if (real_uid_s != null) {
             Posix.uid_t? scanned_id = get_id_from_digit_string (real_uid_s);
             if (scanned_id != null) {
-                return get_user_home_from_user_uid (scanned_id);
+                unowned var home = get_user_home_from_user_uid (scanned_id);
+                /* The account may not be found, as with a directory service that is away */
+                if (home != null) {
+                    return home;
+                }
             }
         }
 
