@@ -116,9 +116,11 @@ public class Files.Plugins.Contractor : Files.Plugins.Base {
     /* A method of its own, so that the action holds what it runs and not the menu that has it */
     private SimpleAction contract_action (string name, string id, string[] uris) {
         var action = new SimpleAction (name, null);
+        /* A copy: the closure does not keep the array passed in, which is gone once the menu is built */
+        string[] chosen = uris;
         action.activate.connect (() => {
             try {
-                service.execute_with_uri_list (id, uris);
+                service.execute_with_uri_list (id, chosen);
             } catch (Error err) {
                 warning (err.message);
             }
