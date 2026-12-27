@@ -72,6 +72,7 @@ list.bulk-rename > row {
 overlaybar .osd {
     background-color: #303030;
     color: #ffffff;
+    text-shadow: 0 1px 2px alpha(black, 0.6);
 }
 
 @media (prefers-color-scheme: dark) {
