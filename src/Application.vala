@@ -174,6 +174,9 @@ public class Files.Application : Gtk.Application {
 
         var app_provider = new Gtk.CssProvider ();
         app_provider.load_from_resource ("/com/oculusdesktop/files/Application.css");
+        /* For the sheet's dark rules to follow the desktop */
+        Gtk.Settings.get_default ().bind_property ("gtk-interface-color-scheme", app_provider, "prefers-color-scheme",
+                                                   BindingFlags.SYNC_CREATE);
 
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), app_provider,
                                                    Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
