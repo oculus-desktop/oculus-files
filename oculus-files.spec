@@ -76,9 +76,9 @@ Headers, bindings and pkg-config file of %{name}.
 # as the repositories' CI runs them: a virtual X display, no accessibility bus, software rendering
 export LANG=C.UTF-8 NO_AT_BRIDGE=1 GTK_A11Y=none GSK_RENDERER=cairo GSETTINGS_BACKEND=memory GDK_BACKEND=x11
 export XDG_RUNTIME_DIR="$(mktemp -d)"
-# these three decode pictures, and glycin's sandbox cannot start in a build root; CI runs them
+# these four decode pictures, and glycin's sandbox cannot start in a build root; CI runs them
 xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- meson test -C %{_vpath_builddir} --print-errorlogs --timeout-multiplier 3 \
-    $(meson test -C %{_vpath_builddir} --list | grep -vE ':(MarlinIconInfoTests|ListModelTests|ClipboardTests)$')
+    $(meson test -C %{_vpath_builddir} --list | grep -vE ':(MarlinIconInfoTests|ListModelTests|ClipboardTests|ThumbnailerTests)$')
 
 %post
 %systemd_user_post com.oculusdesktop.files.xdg-desktop-portal.service
