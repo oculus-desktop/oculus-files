@@ -254,7 +254,7 @@ public class Files.View.Window : Gtk.ApplicationWindow, Files.View.ViewHost {
             end_action_widget = tab_history_button,
             view = tab_view
         };
-        Marble.style_tab_bar (tab_bar);
+        Marble.style_tab_bar (tab_bar, Marble.TabStyle.LINED);
 
         var tab_box = new Gtk.Box (VERTICAL, 0);
         tab_box.append (tab_bar);
