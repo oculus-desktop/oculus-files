@@ -1,0 +1,106 @@
+* Mon Dec 28 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-21
+- Use the browser's lined tab style
+- fix: keep hidden files out of a folder, and list them in the folders inside it
+
+* Mon Dec 28 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-20
+- fix: the file chooser must not wait for the desktop portal while it starts
+
+* Mon Dec 28 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-19
+- Give the status bubble's text a dark shadow
+- Keep the status bubble dark, as it was with GTK 3
+- Fall back to the home folder when the account behind pkexec can't be looked up
+- Fix a crash when the path bar's search term changes while folders are searched
+- Rewrite the application tests for GTK 4
+- Fix sending files to a Tailscale device reading a freed list of them
+- Fix the window hanging when a colour tag is picked
+- Fix a crash choosing any Contractor action from the menu
+- Keep the keyboard in a folder view whose list is filled again
+- Close the file dialog with Escape while the folder view has the keyboard
+- Restore Ctrl+Up and Ctrl+Down in the path bar
+- Give a folder just shown in the icon view the keyboard
+- Let file jobs end after their dialogs are answered
+- Treat a name edited under an icon as being renamed
+- Keep the file chooser off the desktop portal, and style its action buttons
+- Screenshot states for the click setting and the view menus
+- Match the menus and dialogs to the GTK 3 layout
+- Port the plugins to GTK 4 and build them
+- Port the file chooser portal to GTK 4
+- Port the menus and dialogs to GTK 4 and use Marble's new view calls
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-18
+- fix: a view's timers could crash after its window closed
+- fix: tabs for several folders open in the order they were given
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-17
+- test: move shared setup into GLib fixtures, on a private test bus
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-16
+- fix: folder counts and events, sidebar keys, path bar after search, double rename
+- test: accept a folder's size in kB when waiting for it
+- Test the windows and dialogs, and fix what the tests found
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-15
+- fix: file conflict dialog crashed when closed early and could not tell file types
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-14
+- ci: release from a green main
+- test: cover file operations, undo, list model, bookmarks, clipboard and thumbnails; run tests in CI
+
+* Tue Dec 22 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-13
+- Open and Save dialogs are Files itself: Grid, List and Column views, and hidden files ghosted as in Files
+- Open dialogs start in the folder the app asks for
+
+* Sun Dec 20 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-12
+- Tell Contractor where the clicked items are, so that it can leave actions out
+
+* Sat Dec 19 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-11
+- Show Contractor's submenus in the context menu
+
+* Sat Dec 19 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-10
+- Open in Terminal uses the default terminal
+
+* Wed Dec 16 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-9
+- Move headers, bindings and pkg-config file into a -devel package
+
+* Mon Dec 14 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-8
+- Record folders and opened files in the activity history instead of Zeitgeist
+
+* Wed Dec 09 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-7
+- Merge upstream elementary changes of 2026-12-09: release notes and translations
+
+* Mon Dec 07 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-6
+- Offer portal file transfer on drags, so Flatpak apps can read dropped files
+
+* Mon Dec 07 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-5
+- Tailscale logo on tailnet devices in the sidebar
+
+* Sun Dec 06 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-4
+- Send to Device submenu (Tailscale Taildrop plugin)
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-1
+- Oculus Desktop 27.0: version and tag 27.0-1 (upstream base 7.3.3); app IDs are com.oculusdesktop.*
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 7.3.3-8
+- Report real storage usage on the composefs/bootc root (tag 27.0-1)
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 7.3.3-7
+- Ship the upstream license text with the package
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 7.3.3-6
+- AppStream metadata: keep the Files screenshots, now Oculus Desktop captures
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 7.3.3-5
+- AppStream metadata: drop the stock screenshots that still show elementary OS or an empty state
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 7.3.3-4
+- AppStream metadata: serve screenshots from the Oculus repository and drop upstream issue links from release notes
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 7.3.3-3
+- AppStream metadata: developer is the Oculus Desktop Project, crediting upstream work by elementary, Inc.
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 7.3.3-2
+- AppStream metadata: drop elementary.io donation/translate/contact links; point homepage, help and bug tracker at Oculus Desktop
+
+* Thu Dec 03 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 7.3.3-1
+- Initial package from tag 7.3.3
+
