@@ -8,12 +8,16 @@
  * libadwaita are told so through the environment (see main.vala). Granite has no such switch and asks the desktop portal
  * for the accent colour and the clock format, so every call to it on the session bus is sent to a name nobody owns: it
  * fails at once and Granite takes its defaults. The accent is read from the account instead, as the settings portal does.
+ * Making a proxy for the portal also asks the bus to start it, and waits until it has started, so that request is
+ * turned to the same name.
  */
 namespace Files.PortalStyle {
     private const string[] ACCENTS = {
         "#3689e6", "#ed5353", "#ffa154", "#f9c440", "#68b723", "#28bca3", "#3689e6", "#a56de2", "#de3e80",
         "#8a715e", "#667885", "#e7c591"
     };
+
+    private const string NOBODY = "com.oculusdesktop.files.NoPortal";
 
     private DBusConnection session_bus;
 
@@ -28,21 +32,38 @@ namespace Files.PortalStyle {
 
         /* Runs on the D-Bus worker thread */
         session_bus.add_filter ((connection, message, incoming) => {
+            if (incoming || message.get_message_type () != DBusMessageType.METHOD_CALL) {
+                return message;
+            }
+
             var path = message.get_path ();
-            if (incoming || message.get_message_type () != DBusMessageType.METHOD_CALL ||
-                path == null || !path.has_prefix ("/org/freedesktop/portal/")) {
+            var portal_call = path != null && path.has_prefix ("/org/freedesktop/portal/");
+            var portal_start = is_portal_start (message);
+            if (!portal_call && !portal_start) {
                 return message;
             }
 
             try {
                 var refused = message.copy ();
-                refused.set_destination ("com.oculusdesktop.files.NoPortal");
+                if (portal_start) {
+                    refused.set_body (new Variant ("(su)", NOBODY, 0));
+                } else {
+                    refused.set_destination (NOBODY);
+                }
+
                 return refused;
             } catch (Error e) {
                 critical (e.message);
                 return null;
             }
         });
+    }
+
+    private bool is_portal_start (DBusMessage message) {
+        var body = message.get_body ();
+        return message.get_member () == "StartServiceByName" && message.get_destination () == "org.freedesktop.DBus" &&
+               body != null && body.get_type_string () == "(su)" &&
+               body.get_child_value (0).get_string () == "org.freedesktop.portal.Desktop";
     }
 
     public void apply () {

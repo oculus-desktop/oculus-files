@@ -61,3 +61,24 @@ foreach name : ['Window', 'View', 'Menu', 'Sidebar', 'PathBar', 'Chooser', 'Comm
         ]
     )
 endforeach
+
+# The program itself, as D-Bus activation starts it at login
+portal_startup = executable(
+    'PortalStartupTests',
+    'PortalStartupTests.vala',
+    dependencies: dependency('gio-2.0'),
+    build_by_default: false,
+    install: false,
+)
+test('PortalStartupTests', portal_startup,
+    depends: [pantheon_files_exec, files_test_schemas],
+    is_parallel: false,
+    timeout: 60,
+    env: [
+        'FILES_BINARY=' + pantheon_files_exec.full_path(),
+        'HOME=' + meson.current_build_dir() / 'home-portal',
+        'XDG_RUNTIME_DIR=' + meson.current_build_dir(),
+        'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(),
+        'GSETTINGS_BACKEND=memory',
+    ]
+)
