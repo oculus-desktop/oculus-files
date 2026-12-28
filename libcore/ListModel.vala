@@ -245,6 +245,12 @@ public class Files.ListModel : GLib.Object, GLib.ListModel {
         return true;
     }
 
+    /* By its name, or because a .hidden file says so */
+    private static bool is_hidden (Files.File file) {
+        return file.is_hidden || (file.info != null && file.info.has_attribute (FileAttribute.STANDARD_IS_HIDDEN) &&
+                                  file.info.get_is_hidden ());
+    }
+
     private void insert (Files.File file, Node? parent) {
         var node = new Node ();
         node.file = file;
@@ -281,7 +287,10 @@ public class Files.ListModel : GLib.Object, GLib.ListModel {
     public void file_changed (Files.File file, Files.Directory dir) {
         var node = nodes[file.uri];
         if (node == null) {
-            add_file (file, dir);
+            /* A hidden folder's parent is told of changes inside it, which is no reason to list it */
+            if (show_hidden_files || !is_hidden (file)) {
+                add_file (file, dir);
+            }
         } else {
             node.file.changed ();
             resort ();
@@ -345,7 +354,7 @@ public class Files.ListModel : GLib.Object, GLib.ListModel {
         node.loaded = true;
         freeze ();
         foreach (var file in dir.get_files ()) {
-            if (show_hidden_files || !file.is_hidden) {
+            if (show_hidden_files || !is_hidden (file)) {
                 add_file (file, dir);
             }
         }

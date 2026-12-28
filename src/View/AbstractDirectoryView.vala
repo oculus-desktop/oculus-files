@@ -208,6 +208,8 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
 
         var prefs = Files.Preferences.get_default ();
         prefs.notify["show-hidden-files"].connect (on_show_hidden_files_changed);
+        /* For the folders listed inside this one, and for later changes; a trash shows everything */
+        model.show_hidden_files = prefs.show_hidden_files || slot.directory_to_show.is_trash;
         prefs.notify["date-format"].connect (on_dateformat_changed);
         /* "Double-click to Navigate" */
         app_settings.bind ("singleclick-select", view, "single-click-open",
@@ -1465,6 +1467,7 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
         connect_directory_handlers (new_dir);
         old_dir.show_hidden_override = false;
         new_dir.show_hidden_override = false;
+        model.show_hidden_files = Files.Preferences.get_default ().show_hidden_files || new_dir.is_trash;
         no_files_label.label = slot.get_empty_message ();
     }
 
@@ -1473,6 +1476,7 @@ public abstract class Files.AbstractDirectoryView : Gtk.Box {
         clear ();
         connect_loading_handlers (dir);
         dir.show_hidden_override = false;
+        model.show_hidden_files = Files.Preferences.get_default ().show_hidden_files || dir.is_trash;
     }
 
     protected virtual void on_directory_file_loaded (Files.Directory dir, Files.File file) {

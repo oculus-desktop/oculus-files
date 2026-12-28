@@ -96,6 +96,37 @@ void test_hidden_files () {
     Harness.wait_until (() => shown () == 0, "hidden files to go");
 }
 
+/* With hidden files on from the start, the folders shown inside the open one list theirs too */
+void test_hidden_in_subfolders () {
+    var settings = new Settings ("io.elementary.files.preferences");
+    settings.set_boolean ("show-hiddenfiles", true);
+    var dir = Harness.scratch ("hidden-subfolders");
+    var child = Harness.mkdir (dir, "child");
+    Harness.write (child, ".secret", "hidden");
+    open (dir, Files.ViewMode.LIST);
+    Harness.wait_until (() => shown () == 1, "the folder to load");
+    var item = (Marble.FileItem) view ().model.get_item (0);
+    ((Marble.FileList) view ().view).set_expanded (item, true);
+    var secret = Files.File.@get (File.new_for_path (Path.build_filename (child, ".secret")));
+    Harness.wait_until (() => view ().model.contains (secret), "the hidden file in the expanded folder");
+    settings.set_boolean ("show-hiddenfiles", false);
+}
+
+/* A change inside a hidden folder tells its parent's views, which must not start listing it */
+void test_hidden_stays_hidden () {
+    var dir = Harness.scratch ("hidden-changes");
+    Harness.write (dir, "one.txt");
+    var box = Harness.mkdir (dir, ".box");
+    open (dir, Files.ViewMode.ICON);
+    Harness.wait_until (() => shown () == 1, "the folder to load");
+    Harness.write (box, "new.txt");
+    var added = new List<GLib.File> ();
+    added.append (File.new_for_path (Path.build_filename (box, "new.txt")));
+    Files.Directory.notify_files_added_internally (added);
+    Harness.spin ();
+    assert_cmpuint (shown (), CompareOperator.EQ, 1);
+}
+
 void test_empty_folder () {
     var empty = Harness.scratch ("empty");
     foreach (var mode in MODES) {
@@ -512,6 +543,8 @@ int main (string[] args) {
     Harness.add (suite, "selection", test_selection, make_views, remove_templates);
     Harness.add (suite, "escape-clears", test_escape, make_views, remove_templates);
     Harness.add (suite, "hidden-files", test_hidden_files, make_views, remove_templates);
+    Harness.add (suite, "hidden-in-subfolders", test_hidden_in_subfolders, make_views, remove_templates);
+    Harness.add (suite, "hidden-stays-hidden", test_hidden_stays_hidden, make_views, remove_templates);
     Harness.add (suite, "empty-folder", test_empty_folder, make_views, remove_templates);
     Harness.add (suite, "outside-changes", test_outside_changes, make_views, remove_templates);
     Harness.add (suite, "reload", test_reload, make_views, remove_templates);
