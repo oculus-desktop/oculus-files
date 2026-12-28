@@ -82,3 +82,22 @@ test('PortalStartupTests', portal_startup,
         'GSETTINGS_BACKEND=memory',
     ]
 )
+
+# How the file chooser follows the desktop without its portal
+portal_style = executable(
+    'PortalStyleTests',
+    'PortalStyleTests.vala',
+    dependencies: files_app_test_deps,
+    build_by_default: false,
+    install: false,
+)
+test('PortalStyleTests', portal_style,
+    depends: files_test_schemas,
+    is_parallel: false,
+    timeout: 60,
+    env: [
+        'HOME=' + meson.current_build_dir() / 'home-portal-style',
+        'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(),
+        'GSETTINGS_BACKEND=memory',
+    ]
+)

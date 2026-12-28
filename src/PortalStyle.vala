@@ -10,6 +10,10 @@
  * fails at once and Granite takes its defaults. The accent is read from the account instead, as the settings portal does.
  * Making a proxy for the portal also asks the bus to start it, and waits until it has started, so that request is
  * turned to the same name.
+ *
+ * GTK on Wayland gets the desktop's settings from that portal alone: without it there is no dark style, theme, font or
+ * history switch. They are read from where the portal would take them, and followed as they change, since this process
+ * runs for the whole session.
  */
 namespace Files.PortalStyle {
     private const string[] ACCENTS = {
@@ -66,14 +70,113 @@ namespace Files.PortalStyle {
                body.get_child_value (0).get_string () == "org.freedesktop.portal.Desktop";
     }
 
+    private const string SYSTEM_THEME = "io.elementary.stylesheet.";
+
+    private Follower follower;
+    /* What the accent sheet holds, empty while the theme keeps its own colours */
+    public string accent_css;
+
     public void apply () {
         Granite.init ();
+        follower = new Follower (Gdk.Display.get_default ());
+    }
 
-        var display = Gdk.Display.get_default ();
-        var accent = new Gtk.CssProvider ();
-        accent.load_from_string (":root { --accent-color: %s; }".printf (accent_color ()));
-        /* Over the one Granite adds for its default accent */
-        Gtk.StyleContext.add_provider_for_display (display, accent, Gtk.STYLE_PROVIDER_PRIORITY_THEME + 3);
+    private class Follower : Object {
+        private Gdk.Display display;
+        private Gtk.Settings gtk;
+        private Settings desktop = new Settings ("org.gnome.desktop.interface");
+        private Settings window_manager = new Settings ("org.gnome.desktop.wm.preferences");
+        private Settings privacy = new Settings ("org.gnome.desktop.privacy");
+        private Settings? accessibility = null;
+        private Gtk.CssProvider accent = new Gtk.CssProvider ();
+
+        public Follower (Gdk.Display display) {
+            this.display = display;
+            gtk = Gtk.Settings.get_for_display (display);
+
+            var schema = SettingsSchemaSource.get_default ().lookup ("io.elementary.settings-daemon.a11y", true);
+            if (schema != null && schema.has_key ("contrast")) {
+                accessibility = new Settings.full (schema, null, null);
+                accessibility.changed["contrast"].connect (apply_contrast);
+                apply_contrast ();
+            }
+
+            desktop.changed.connect (apply_desktop);
+            window_manager.changed["button-layout"].connect (apply_window_manager);
+            privacy.changed.connect (apply_privacy);
+            apply_desktop ();
+            apply_window_manager ();
+            apply_privacy ();
+            watch_account ();
+        }
+
+        private void apply_desktop () {
+            /* As Granite does: its own styles only work over the system stylesheet. High contrast is left to GTK. */
+            var theme = desktop.get_string ("gtk-theme");
+            if (!theme.has_prefix (SYSTEM_THEME) && !theme.has_prefix ("HighContrast")) {
+                theme = SYSTEM_THEME + "blueberry";
+            }
+
+            gtk.gtk_theme_name = theme;
+            /* Through Granite, which would take back a scheme set on GTK alone */
+            Granite.StyleManager.get_default ().color_scheme = desktop.get_string ("color-scheme") == "prefer-dark" ?
+                Gtk.InterfaceColorScheme.DARK : Gtk.InterfaceColorScheme.LIGHT;
+
+            gtk.gtk_icon_theme_name = desktop.get_string ("icon-theme");
+            gtk.gtk_cursor_theme_name = desktop.get_string ("cursor-theme");
+            gtk.gtk_cursor_theme_size = desktop.get_int ("cursor-size");
+            gtk.gtk_font_name = desktop.get_string ("font-name");
+            gtk.gtk_enable_animations = desktop.get_boolean ("enable-animations");
+            gtk.gtk_overlay_scrolling = desktop.get_boolean ("overlay-scrolling");
+
+            var antialiasing = desktop.get_string ("font-antialiasing");
+            var hinting = desktop.get_string ("font-hinting");
+            gtk.gtk_xft_antialias = antialiasing == "none" ? 0 : 1;
+            gtk.gtk_xft_rgba = antialiasing == "rgba" ? desktop.get_string ("font-rgba-order") : "none";
+            gtk.gtk_xft_hinting = hinting == "none" ? 0 : 1;
+            gtk.gtk_xft_hintstyle = "hint" + hinting;
+            gtk.gtk_xft_dpi = (int) (96 * 1024 * desktop.get_double ("text-scaling-factor"));
+
+            apply_accent ();
+        }
+
+        private void apply_contrast () {
+            gtk.gtk_interface_contrast = accessibility.get_string ("contrast") == "more" ?
+                Gtk.InterfaceContrast.MORE : Gtk.InterfaceContrast.NO_PREFERENCE;
+        }
+
+        private void apply_window_manager () {
+            gtk.gtk_decoration_layout = window_manager.get_string ("button-layout");
+        }
+
+        private void apply_privacy () {
+            gtk.gtk_recent_files_enabled = privacy.get_boolean ("remember-recent-files");
+            gtk.gtk_recent_files_max_age = privacy.get_int ("recent-files-max-age");
+        }
+
+        /* Over the one Granite adds for its default accent. Tokyo has a hue of its own for each. */
+        private void apply_accent () {
+            Gtk.StyleContext.remove_provider_for_display (display, accent);
+            accent_css = "";
+            if (gtk.gtk_theme_name.has_suffix ("-tokyo")) {
+                return;
+            }
+
+            accent_css = ":root { --accent-color: %s; }".printf (accent_color ());
+            accent.load_from_string (accent_css);
+            Gtk.StyleContext.add_provider_for_display (display, accent, Gtk.STYLE_PROVIDER_PRIORITY_THEME + 3);
+        }
+
+        private void watch_account () {
+            try {
+                Bus.get_sync (BusType.SYSTEM).signal_subscribe (
+                    "org.freedesktop.Accounts", "org.freedesktop.DBus.Properties", "PropertiesChanged", null,
+                    "io.elementary.SettingsDaemon.AccountsService", DBusSignalFlags.NONE, () => apply_accent ()
+                );
+            } catch (Error e) {
+                debug ("The account's accent colour is not watched: %s", e.message);
+            }
+        }
     }
 
     private string accent_color () {
