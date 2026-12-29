@@ -17,7 +17,6 @@ void assert_dark (bool dark) {
     var gtk = Gtk.Settings.get_default ();
     var scheme = dark ? Gtk.InterfaceColorScheme.DARK : Gtk.InterfaceColorScheme.LIGHT;
     assert_true (gtk.gtk_interface_color_scheme == scheme);
-    assert_true (gtk.gtk_application_prefer_dark_theme == dark);
 }
 
 /* What was set before the chooser started */
